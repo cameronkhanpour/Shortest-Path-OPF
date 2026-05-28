@@ -10,7 +10,15 @@
       "Bash(tasklist)",
       "Bash(ls -la c:UsersBijanDocumentsGitHubShortest-Path-OPF/*.png)",
       "Bash(sort -k6,7)",
-      "Bash(ls -la /c/Users/Bijan/Documents/GitHub/Shortest-Path-OPF/*.png)"
+      "Bash(ls -la /c/Users/Bijan/Documents/GitHub/Shortest-Path-OPF/*.png)",
+      "Bash(julia --version)",
+      "Bash(julia --project=. -e 'include\\(\"convexity_metric.jl\"\\); println\\(\"LOADED OK; methods of sample_nonconvex_space = \", length\\(methods\\(ConvexityMetric.sample_nonconvex_space\\)\\)\\)')",
+      "Bash(julia --project=. -e ' *)",
+      "Bash(julia --project=. -t auto -e ' *)",
+      "Bash(gh --version)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
     ]
   }
 }

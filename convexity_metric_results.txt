@@ -1,0 +1,7 @@
+# convexity metric batch  threads=12  2026-05-27T21:19:19.232
+# case | dim | cloud_scale | spread | spread/cloud | trust | allfeas | C(S) | (N/burn/thin) | secs
+pglib_opf_case14_ieee | dim=9 | cloud=0.642 | spread=0.585 | ratio=0.911 | trust=true | allfeas=true | C(S)=1.0 | (N=36/burn=1500/thin=25) | 84.7s
+pglib_opf_case30_ieee | dim=11 | cloud=0.2219 | spread=0.1619 | ratio=0.73 | trust=true | allfeas=true | C(S)=1.0 | (N=36/burn=1500/thin=25) | 82.6s
+pglib_opf_case57_ieee | dim=13 | cloud=7.19 | spread=3.398 | ratio=0.473 | trust=true | allfeas=true | C(S)=1.0 | (N=30/burn=2500/thin=35) | 1607.8s
+pglib_opf_case39_epri | dim=19 | cloud=9.585 | spread=6.22 | ratio=0.649 | trust=true | allfeas=true | C(S)=1.0 | (N=30/burn=2500/thin=35) | 271.1s
+# ALL DONE 2026-05-27T21:53:25.445

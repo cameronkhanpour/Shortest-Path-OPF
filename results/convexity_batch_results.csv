@@ -1,0 +1,23 @@
+# convexity batch results (iterative append; safe to kill)
+case,dim,n_samples,burn,thin,scan,verdict,max_rhat,min_ess_bulk,C_within,C_total,C2_total,C2_within,p_connected,p_same_component,n_components,n_ok,n_line_feasible,n_no_path,n_path_stall,n_solver_fail,cloud_scale,spread,seconds
+# batch started 2026-07-05T18:01:12.480  threads=8
+case9dongchan,2,60,2000,40,uniform,good,1.036,61.791,0.9672,0.9672,0.752,0.752,1.0,1.0,1,82,113,0,5,0,2.2251,3.216,154.4
+pglib_opf_case14_ieee,9,60,5000,120,two_scale,marginal,1.185,13.109,1.0,1.0,1.0,1.0,1.0,1.0,1,0,200,0,0,0,0.642,0.594,99.3
+pglib_opf_case30_ieee,11,60,5000,120,two_scale,untrustworthy,1.293,7.814,1.0,1.0,1.0,1.0,1.0,1.0,1,0,200,0,0,0,0.2219,0.2024,193.9
+pglib_opf_case57_ieee,13,60,5000,120,two_scale,marginal,1.2,10.77,1.0,1.0,0.951,0.951,1.0,1.0,1,19,181,0,0,0,7.1898,5.3136,1122.8
+pglib_opf_case73_ieee_rts,65,60,5000,120,two_scale,untrustworthy,2.392,3.822,1.0,1.0,1.0,1.0,1.0,1.0,1,0,200,0,0,0,5.4594,5.0754,438.4
+pglib_opf_case118_ieee,107,45,6000,120,two_scale,untrustworthy,3.128,4.245,1.0,1.0,0.9992,0.9992,1.0,1.0,1,1,149,0,0,0,9.7719,5.6705,2317.6
+# BATCH COMPLETE 2026-07-05T19:13:18.957
+# certification batch started 2026-07-05T19:27:36.594  threads=8
+pglib_opf_case73_ieee_rts,65,240,25000,400,two_scale,untrustworthy,2.01,5.516,1.0,1.0,1.0,1.0,1.0,1.0,1,0,200,0,0,0,5.4594,5.3782,3594.3
+pglib_opf_case118_ieee,107,200,35000,400,two_scale,untrustworthy,2.565,5.061,1.0,1.0,0.9543,0.9543,1.0,1.0,1,11,138,0,1,0,9.7719,7.8113,14662.4
+# CERTIFY COMPLETE 2026-07-06T00:31:53.385
+# relax-kernel batch started 2026-07-06T01:34:56.980  threads=8  slack_margin=5.0
+pglib_opf_case73_ieee_rts,65,240,100000,1500,relax,untrustworthy,1.386,9.313,1.0,1.0,1.0,1.0,1.0,0.4502,63,0,200,0,0,0,5.4594,5.8078,445.7
+pglib_opf_case118_ieee,107,200,100000,1500,relax,untrustworthy,2.612,5.016,0.9999,0.9999,0.9327,0.9327,1.0,0.4224,56,21,129,0,0,0,9.7719,7.6335,1409.4
+# RELAX BATCH COMPLETE 2026-07-06T02:05:52.196
+# push batch started 2026-07-06T02:47:05.349  threads=8
+pglib_opf_case73_ieee_rts,65,240,400000,6000,relax,marginal,1.08,51.506,1.0,1.0,1.0,1.0,1.0,0.4502,63,0,200,0,0,0,5.4594,5.5398,1724.4
+# push batch started 2026-07-06T03:24:41.424  threads=8
+pglib_opf_case118_ieee,107,200,50000,2000,relax-adapt,untrustworthy,2.746,4.927,0.9999,0.9999,0.9186,0.9186,1.0,0.4224,56,23,127,0,0,0,9.7719,7.2638,2119.2
+# PUSH BATCH COMPLETE 2026-07-06T04:00:10.989

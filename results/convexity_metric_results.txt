@@ -1,0 +1,66 @@
+# convexity metric batch  threads=12  2026-05-27T21:19:19.232
+# case | dim | cloud_scale | spread | spread/cloud | trust | allfeas | C(S) | (N/burn/thin) | secs
+pglib_opf_case14_ieee | dim=9 | cloud=0.642 | spread=0.585 | ratio=0.911 | trust=true | allfeas=true | C(S)=1.0 | (N=36/burn=1500/thin=25) | 84.7s
+pglib_opf_case30_ieee | dim=11 | cloud=0.2219 | spread=0.1619 | ratio=0.73 | trust=true | allfeas=true | C(S)=1.0 | (N=36/burn=1500/thin=25) | 82.6s
+pglib_opf_case57_ieee | dim=13 | cloud=7.19 | spread=3.398 | ratio=0.473 | trust=true | allfeas=true | C(S)=1.0 | (N=30/burn=2500/thin=35) | 1607.8s
+pglib_opf_case39_epri | dim=19 | cloud=9.585 | spread=6.22 | ratio=0.649 | trust=true | allfeas=true | C(S)=1.0 | (N=30/burn=2500/thin=35) | 271.1s
+# ALL DONE 2026-05-27T21:53:25.445
+
+# ============================================================================
+# 2026-07-05  Pipeline rework: sampler correctness (Issue #1) + disconnection-
+# aware metric (Issue #2). See convexity_validation.jl for the harness.
+#
+# Validation (all PASS):
+#   Part A (synthetic kernel, 13 checks): pre-fix kernel FAILED A2 (bisection
+#     warm-started from end-of-scan PF state -> boundary error 0.01-0.015 on
+#     the stateful-oracle test), A6c/A8 (missing ledger/max_tries). Post-fix
+#     all pass; uniformity chi2 unchanged (16.6/17.4/19.2 vs 42.98/46.96
+#     thresholds), two-boxes mass ratio 0.502, thin-slab limit locked in.
+#   Diagnostics self-test (8 checks): iid R-hat=1.0 ESS 3545/4000; AR(1)
+#     phi=0.9 ESS/N=0.046 (theory 0.053); shifted chains R-hat=1.74 flagged.
+#   Part B (dongchan 121x121 grid ground truth, 16-neighbor Dijkstra):
+#     pipeline C_total=0.9783 vs grid C=0.9616 (|diff|=0.017 <= 0.05 stencil
+#     tolerance); p_connected=1.0 both; grid has exactly 1 component (the
+#     artificial hole does NOT disconnect the set); segment kernel vs grid
+#     rasterization mean |diff|=0.003.
+#   Part C (uniformity vs exact rejection reference, dongchan): energy
+#     permutation p=0.483, KS<=0.077 -> uniform not rejected; deterministic-
+#     probe relabeling disagreement 0.0%.
+#
+# Smoke results (N=36 = 3 chains x 12, pair budget 200, max_step=0.02):
+# case | verdict | C_within | C_total | C2 | p_conn | comps | notes
+# case9dongchan  | marginal (12 draws/chain) | 0.9856 | 0.9856 | 0.8615 | 1.0 | 1 |
+#   3 no-path pairs RECONCILED to path-search stalls (endpoints provably same
+#   component) — previously these were silently skipped. C2=0.86 << C=0.99:
+#   the segment kernel is far more sensitive to the hole than the path ratio.
+# pglib_opf_case14_ieee (burn=300/thin=10) | UNTRUSTWORTHY | skipped |
+#   R-hat=2.04, ESS=4.3: chains do not mix at these settings in 9-D. The old
+#   spread/cloud gate would have PASSED this run (spread 0.55 vs cloud 0.64).
+#
+# case14 follow-ups (2026-07-05):
+#   burn=1500/thin=25, 12 draws/chain: R-hat=1.672, ESS=5.1 -> untrustworthy.
+#   burn=1500/thin=25, 40 draws/chain: R-hat=1.425, ESS=6.2 -> untrustworthy.
+#   FINDING 1: the May-2026 production settings (which produced C(S)=1.0)
+#   never demonstrably converged; R-hat trends down with compute (2.04 ->
+#   1.67 -> 1.43) so this is SLOW MIXING, not a stuck sampler. To clear the
+#   gate expect thinning ~100 and/or many more draws (mean accepted step
+#   ~0.023 vs set scale 0.64 -> thousands of kernel steps to traverse).
+#   FINDING 2 (cross-chain connectivity probe, verdict-gated metric bypassed
+#   deliberately): ALL 54 cross-chain pairs :line_feasible, all 80 evaluated
+#   pairs C2=1.0, components=1, p_same_component=1.0. The three chains —
+#   seeded in different OPF basins — live in ONE connected region whose
+#   sampled segments are entirely feasible. No disconnection evidence on
+#   case14; C(S)~1.0 is corroborated independently of sampling uniformity
+#   (segments between far-apart, differently-seeded samples are feasible).
+#   Threaded-vs-serial multichain determinism check: bitwise identical, PASS.
+#
+# Long-run commands (leave overnight for case30/39/57):
+#   julia --project=. -t 12 -e "include(\"convexity_metric.jl\"); using .ConvexityMetric;
+#     analyze_case(\"MATPOWER/pglib_opf_case30_ieee.m\"; full_num_samples=12, n_chains=4,
+#       burn_in_samples=1500, thinning_factor=25, pair_budget=200, scan_mode=:two_scale)"
+#   (same for case39_epri / case57_ieee with burn_in_samples=2500, thinning_factor=35)
+# Validation harness:
+#   julia --project=. -t 8 -e "include(\"convexity_metric.jl\"); using .ConvexityMetric;
+#     run_hitandrun_validation(); run_diagnostics_selftest();
+#     run_dongchan_validation(); run_uniformity_validation()"
+# ============================================================================

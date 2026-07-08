@@ -63,7 +63,8 @@ function plot_feasible_space(sampled_points::Vector{Vector{Float64}},
         is_feasible::Function,
         case_name::String;
         metric::Float64=NaN,
-        grid_points::Int=250)
+        grid_points::Int=250,
+        chain_ids::Union{Nothing, Vector{Int}}=nothing)
     if isempty(sampled_points)
         @warn "Cannot plot empty set of sampled points."
         return
@@ -81,16 +82,32 @@ function plot_feasible_space(sampled_points::Vector{Vector{Float64}},
         "Feasible Space - $(case_name)   C(S) = $(round(metric, digits=4))"
     fig = _build_feasible_space_plot(bounds, is_feasible, title_str; grid_points)
 
-    sample_color = get(CS.devon, 0.10)
-    x_coords = [pt[1] for pt in sampled_points]
-    y_coords = [pt[2] for pt in sampled_points]
-    plt.scatter!(fig, x_coords, y_coords;
-        label="Hit-and-Run samples",
-        mc=sample_color,
-        ms=4.5,
-        ma=0.9,
-        markerstrokewidth=0.25,
-        markerstrokecolor=:white)
+    if isnothing(chain_ids)
+        sample_color = get(CS.devon, 0.10)
+        x_coords = [pt[1] for pt in sampled_points]
+        y_coords = [pt[2] for pt in sampled_points]
+        plt.scatter!(fig, x_coords, y_coords;
+            label="Hit-and-Run samples",
+            mc=sample_color,
+            ms=4.5,
+            ma=0.9,
+            markerstrokewidth=0.25,
+            markerstrokecolor=:white)
+    else
+        # One colour per chain: visual mixing check — well-mixed chains overlap,
+        # chains stuck in different regions/components separate cleanly.
+        for c in sort(unique(chain_ids))
+            pts = [sampled_points[k] for k in eachindex(sampled_points)
+                if chain_ids[k] == c]
+            plt.scatter!(fig, [p[1] for p in pts], [p[2] for p in pts];
+                label="chain $(c)",
+                mc=get(CS.devon, 0.05 + 0.25 * ((c - 1) % 4)),
+                ms=4.5,
+                ma=0.9,
+                markerstrokewidth=0.25,
+                markerstrokecolor=:white)
+        end
+    end
 
     date_str = Dates.format(Dates.today(), "yyyy-mm-dd")
     base_name = "$(date_str)_feasible_space_$(replace(case_name, "/" => "_"))"

@@ -1,0 +1,1135 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%2345678901234567890123456789012345678901234567890123456789012345678901234567890
+%        1         2         3         4         5         6         7         8
+
+\documentclass[letterpaper, 10 pt, conference]{ieeeconf}  % Comment this line out
+                                                          % if you need a4paper
+%\documentclass[a4paper, 10pt, conference]{ieeeconf}      % Use this line for a4
+                                                          % paper
+
+\IEEEoverridecommandlockouts                              % This command is only
+                                                          % needed if you want to
+                                                          % use the \thanks command
+\overrideIEEEmargins
+% See the \addtolength command later in the file to balance the column lengths
+% on the last page of the document
+\usepackage{enumitem}   
+
+\usepackage[ruled,linesnumbered]{algorithm2e}
+
+% The following packages can be found on http:\\www.ctan.org
+%\usepackage{graphics} % for pdf, bitmapped graphics files
+%\usepackage{epsfig} % for postscript graphics files
+%\usepackage{mathptmx} % assumes new font selection scheme installed
+%\usepackage{times} % assumes new font selection scheme installed
+%\usepackage{amsmath} % assumes amsmath package installed
+%\usepackage{amssymb}  % assumes amsmath package installed
+
+\input{defs-math}
+
+\title{\LARGE \bf
+% A Procedure to Assess Nonconvexity via Shortest Feasible Paths
+Geometric Analysis of Optimal Power Flow Nonconvexity
+}
+
+%\author{ \parbox{3 in}{\centering Huibert Kwakernaak*
+%         \thanks{*Use the $\backslash$thanks command to put information here}\\
+%         Faculty of Electrical Engineering, Mathematics and Computer Science\\
+%         University of Twente\\
+%         7500 AE Enschede, The Netherlands\\
+%         {\tt\small h.kwakernaak@autsubmit.com}}
+%         \hspace*{ 0.5 in}
+%         \parbox{3 in}{ \centering Pradeep Misra**
+%         \thanks{**The footnote marks may be inserted manually}\\
+%        Department of Electrical Engineering \\
+%         Wright State University\\
+%         Dayton, OH 45435, USA\\
+%         {\tt\small pmisra@cs.wright.edu}}
+%}
+
+\author{Cameron Khanpour, Daniel Turizo, Samuel Talkington, Daniel Molzahn% <-this % stops a space
+% \thanks{This work was not supported by any organization}% <-this % stops a space
+% \thanks{H. Kwakernaak is with Faculty of Electrical Engineering, Mathematics and Computer Science,
+%         University of Twente, 7500 AE Enschede, The Netherlands
+%         {\tt\small h.kwakernaak@autsubmit.com}}%
+% \thanks{P. Misra is with the Department of Electrical Engineering, Wright State University,
+%         Dayton, OH 45435, USA
+%         {\tt\small pmisra@cs.wright.edu}}%
+}
+
+
+\begin{document}
+
+
+
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{abstract}
+We present a procedure that, given a compact nonconvex set $S \subset \R^n$, provides a metric representing how ``close" $S$ is to being a convex set. This metric is defined as the ratio of the \textit{shortest feasible path} contained entirely within $S$ to the Euclidean distance between the \textit{endpoints} of such a path. Points from the set $S$ are sampled uniformly through an efficient mixing algorithm tailored for optimal power flow constraints. By computing these ratios over all sampled pairs of points, we obtain an empirical distribution whose average provides a quantitative measure of the degree of convexity of $S$. We formally show that our sampling based approach converges to a faithful characterization of the nonconvexity of $S$ as the number of samples increases. We demonstrate the effectiveness of our method with numerical experiments using MATPOWER test cases.
+\end{abstract}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}
+\label{sec:intro}
+Convexity is a central property in the study of optimization and its applications. Namely, sets and functions with this property obtain favorable geometric and analytic features that allow an optimization program to be solved globally. However, practical optimization and control problems often occur over \textit{nonconvex} sets or functions, such as the AC optimal power flow (ACOPF) problem. Heuristic and practical intuition often suggests that nearly global solutions lie in locally convex basins of attraction. Accordingly, in this paper, we seek to provide a characterization of the degree of nonconvexity of arbitrary nonconvex feasible spaces. Test citation \cite{turizo_discrete_2025}, \cite{cholaquidis_statistical_2024}.
+
+In particular, we present a procedure that samples points from a nonconvex space, then considers two types of pairwise distances between all sampled points. One distance is the shortest path which is contained in the feasible space of the original nonconvex problem. The second distance is the Euclidean straight line distance between those points. The procedure then calculates the ratio of those two distances between a pair of points, and then repeats again for all possible combinations of sampled points. Once all ratios are calculated, its empirical average is then taken as the average degree of convexity of the nonconvex feasible space. However taking an average would only make sense if we know the sampled points from the nonconvex space comes from a distribution. These sample points are generated through an MCMC algorithm, particularly the Hit-and-Run algorithm from \cite{smith_efficient_1984}. 
+
+The ratio of the straight line path and the shortest feasible path of a given pair of points represents the amount of nonconvexity present between the two points. That is, if the ratio is less than 1, that would mean that the shortest feasible path had to bend around some space of nonfeasibility that the straight line path is unhindered by. If the ratio is exactly 1, then you would know that there is no nonconvexity between that pair of points.  
+
+In this paper, we assume the shortest feasible path algorithm from \cite{turizo_discrete_2025} does indeed give the shortest feasible path and that our nonconvex space is continuous and compact (to make this as easy as possible), we want to prove that with enough sampled points this procedure gives faithful characterization of the degree of convexity of that nonconvex space.
+
+I will also show with numerical examples of MATPOWER test cases in which show its degree of nonconvexity. 
+
+Ultimately, some future work would look like using this as evidence to support the intuition that practical problems, while they are nonconvex, they might be only slightly nonconvex.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Literature Review}
+% add lit review later
+
+\section{Preliminaries} % I am starting pretty low level, might not need all these preliminaries...
+First lets recall some basic definitions and facts from metric geometry~\cite{burago_course_2001}.
+Let $\gamma : [a,b] \to \R^n$ be a continuous function defining a \textit{curve} or \textit{path}. 
+
+\begin{definition}
+A \textit{partition} of $[a,b]$ is a finite sequence $\Pi = \{t_0, t_1, \dots, t_m \}$ where $a = t_0 < t_1 < \cdots < t_m = b$. The set of all partitions of $[a,b]$ is denoted as $\setP([a,b])$.
+    
+\end{definition}
+
+\begin{definition}
+The \textit{length} of a $\gamma$ is defined as 
+\[
+\mathrm{length}(\gamma) = \sup_{\Pi \in \setP([a,b])} \sum_{k=1}^{m} \|\gamma(t_k) - \gamma(t_{k-1})\|
+\]
+If $\mathrm{length}(\gamma) < \infty$, we say that $\gamma$ is \textit{rectifiable}.
+\end{definition}
+This definition measures the supremum of the total Euclidean distance along inscribed polygonal approximations of the curve. For smooth curves, this coincides with the familiar integral formula:
+\begin{definition}
+    If $\gamma: [a,b] \to \mathbb{R}^n$ is continuously differentiable (i.e., $\gamma \in C^1([a,b]; \mathbb{R}^n)$), then $\gamma$ is rectifiable and
+    \[
+    \mathrm{length}(\gamma) = \int_a^b \|\gamma'(t)\| \, dt,
+    \]
+    where $\gamma'(t) = \left(\frac{d\gamma_1}{dt}(t), \ldots, \frac{d\gamma_n}{dt}(t)\right)$ is the derivative of $\gamma$.
+\end{definition}
+% \begin{proof} % might not need to prove this 
+%     Let $\Pi = \{t_0, \ldots, t_m\} \in \mathcal{P}([a,b])$. By the fundamental theorem of calculus, for each $k = 1, \ldots, m$:
+%     \[
+%     \gamma(t_k) - \gamma(t_{k-1}) = \int_{t_{k-1}}^{t_k} \gamma'(t)\,  dt
+%     \]
+%     Taking norms and applying triangle inequality,
+%     \[
+%     \|\gamma(t_k) - \gamma(t_{k-1})\| = \left\|\int_{t_{k-1}}^{t_k} \gamma'(t) \, dt\right\| \leq \int_{t_{k-1}}^{t_k} \|\gamma'(t)\| \, dt
+%     \]
+%     Summing over $k$,
+%     \begin{align*}
+%     \sum_{k=1}^{m} \|\gamma(t_k) - \gamma(t_{k-1})\| &\leq \sum_{k=1}^{m} \int_{t_{k-1}}^{t_k} \|\gamma'(t)\| \, dt \\ 
+%     &= \int_a^b \|\gamma'(t)\| \, dt    
+%     \end{align*}
+%     Since this holds for every partition $\Pi$, we obtain $\mathrm{length}(\gamma) \leq \int_a^b \|\gamma'(t)\| \, dt$. For the reverse inequality, since $\gamma' $ is continuous on the compact interval $[a,b]$, it is uniformly continuous by Heine--Cantor. Thus, for a fixed $\epsilon >0$, there exists $\delta > 0$ such that $|t - s| < \delta$ implies $\|\gamma'(t) - \gamma'(s)\| < \epsilon$. Choose a partition $\Pi = \{t_0, \ldots, t_m\}$ with mesh $\max_k(t_k - t_{k-1}) < \delta$. Then for each $k$ and each $t \in [t_{k-1}, t_k]$,
+%     \[
+%     \|\gamma'(t)\| \leq \|\gamma'(t_{k-1})\| + \epsilon
+%     \]
+%     Also, by the mean value theorem for vector valued functions, for each $k$ there exists $\xi_k \in [t_{k-1}, t_k]$ such that,
+%     $$\frac{\|\gamma(t_k) - \gamma(t_{k-1})\|}{t_k - t_{k-1}} \geq \|\gamma'(\xi_k)\| - \epsilon(t_k - t_{k-1}).$$
+%     Summing and taking $\epsilon \downarrow 0$ with increasingly fine partitions yields $\mathrm{length}(\gamma) \geq \int_a^b \|\gamma'(t)\| \, dt$. Combining both inequalities gives $\mathrm{length}(\gamma) = \int_a^b \|\gamma'(t)\| \, dt$. \qed
+% \end{proof}
+It follows simply from these definitions that the straight line is generically the shortest path between any two points in $\R^n$. Additionally, we will utilize the following fact,
+\begin{fact}[Arc Length Reparameterization \cite{burago_course_2001}]
+    Every rectifiable curve $\gamma: [a,b] \to \mathbb{R}^n$ with $L = \mathrm{length}(\gamma) > 0$ admits a reparameterization $\tilde{\gamma}: [0, L] \to \mathbb{R}^n$ that is 1-Lipschitz (i.e., $\|\tilde{\gamma}(s_1) - \tilde{\gamma}(s_2)\| \leq |s_1 - s_2|$ for all $s_1, s_2$), has $\mathrm{length}(\tilde{\gamma}) = L$, and satisfies $\tilde{\gamma}(0) = \gamma(a)$, $\tilde{\gamma}(L) = \gamma(b)$. Rescaling to $[0,1]$ via $\hat{\gamma}(t) = \tilde{\gamma}(tL)$ gives an $L$-Lipschitz parameterization on $[0,1]$ and has constant speed.
+\end{fact}
+
+\begin{definition}
+    Let $S \subset \mathbb{R}^n$. A \textit{feasible path} in $S \subset \R^n$ from $x$ to $y$ is a continuous function $\gamma: [0,1] \to S$ with $\gamma(0) = x$ and $\gamma(1) = y$.
+\end{definition}
+
+\begin{definition}
+    For a path connected set $S \subset \mathbb{R}^n$ and points $x, y \in S$, the \textit{shortest feasible path} is
+    \[
+    d_S(x, y) = \inf \left\{ \mathrm{length}(\gamma) : \gamma \text{ is feasible for } x,y \in S\right\}
+    \]
+\end{definition}
+We now give some basic properties of the shortest feasible path $d_S$.
+\begin{proposition}
+    Let $S \subset \mathbb{R}^n$ be path connected.
+    \begin{enumerate}[label=(\roman*)]
+        \item $d_S(x, y) \geq 0$, $\forall x, y \in S$, with $d_S(x,x) = 0$.
+        \item $d_S(x, y) = d_S(y, x)$, $\forall x, y \in S$.
+        \item $d_S(x, z) \leq d_S(x, y) + d_S(y, z)$, $\forall x, y, z \in S$.
+        \item $d_S(x, y) \geq \|x - y\|$, $\forall x, y \in S$.
+        \item If $S_1 \subset S_2$ are both path connected and $x, y \in S_1$, then $d_{S_2}(x, y) \leq d_{S_1}(x, y)$.
+    \end{enumerate}
+\end{proposition}
+\begin{proof} We prove each property directly:
+    
+(i) Every path has nonnegative length, so the infimum is nonnegative. The constant path $\gamma(t) = x$ for all $t$ connects $x$ to $x$ and has length 0, so $d_S(x,x) = 0$.
+
+(ii) Given a feasible path $\gamma$ from $x$ to $y$, the reversed path $\tilde{\gamma}(t) = \gamma(1-t)$ is a feasible path from $y$ to $x$ with the same length (the set of inscribed polygonal approximations is the same, just in reverse order). Hence the infimum over paths from $x$ to $y$ equals the infimum over paths from $y$ to $x$.
+
+(iii) Let $\epsilon > 0$. Choose a rectifiable path $\gamma_1$ in $S$ from $x$ to $y$ with $\mathrm{length}(\gamma_1) < d_S(x,y) + \epsilon/2$, and a rectifiable path $\gamma_2$ in $S$ from $y$ to $z$ with $\mathrm{length}(\gamma_2) < d_S(y,z) + \epsilon/2$. The concatenation $\gamma_1 * \gamma_2$ (defined by traversing $\gamma_1$ on $[0, 1/2]$ and $\gamma_2$ on $[1/2, 1]$ with appropriate reparameterization) is a feasible path from $x$ to $z$ with $\mathrm{length}(\gamma_1 * \gamma_2) = \mathrm{length}(\gamma_1) + \mathrm{length}(\gamma_2) < d_S(x,y) + d_S(y,z) + \epsilon$. Since $d_S(x,z) \leq \mathrm{length}(\gamma_1 * \gamma_2)$ and $\epsilon > 0$ was arbitrary, let $\varepsilon \downarrow 0$ and the triangle inequality follows.
+
+(iv) Since the straight line is the shortest path in $\R^n$, every rectifiable path $\gamma$ from $x$ to $y$ satisfies $\mathrm{length}(\gamma) \geq \|\gamma(1) - \gamma(0)\| = \|y - x\|$. Taking the infimum, $d_S(x,y) \geq \|x - y\|$.
+
+(v) Every feasible path in $S_1$ is also a feasible path in $S_2$ (since $S_1 \subset S_2$). Hence the infimum over paths in $S_2$ is taken over a larger set, so $d_{S_2}(x,y) \leq d_{S_1}(x,y)$. \qed
+\end{proof}
+
+\subsection{Shortest Feasible Path Algorithm}
+
+The definition of $d_S(x,y)$ is variational; it is an infimum over all
+feasible paths $\gamma:[0,1]\to S$ joining $x$ and $y$. Thus, although
+$d_S$ is useful for defining our nonconvexity metric, it is not directly
+computable. We approximate it using the discrete shortest path algorithm
+of~\cite{turizo_discrete_2025}, which replaces the search over all
+continuous paths by a finite dimensional search over piecewise linear feasible
+paths.
+
+Fix $x,y\in S$ and an integer $K\geq 1$. Let $q_0=x$ and $q_{K+1}=y$,
+now introduce intermediate points $q_1,\ldots,q_K\in S$. These points
+define a piecewise linear path from $x$ to $y$ whose length is
+\[
+    \ell_K(q_0,\ldots,q_{K+1})
+    =
+    \sum_{k=1}^{K+1}\|q_k-q_{k-1}\|.
+\]
+If the feasible set is represented by inequalities
+\[
+    S=\{q\in\mathbb{R}^n: G_j(q)\leq 0,\ j\in\mathcal I\},
+\]
+then a natural discrete approximation of the shortest feasible path
+problem is
+\begin{equation}
+\label{eq:discrete_shortest_path_basic}
+\begin{aligned}
+\min_{q_1,\ldots,q_K}\quad
+& \sum_{k=1}^{K+1}\|q_k-q_{k-1}\|\\
+\text{s.t.}\quad
+& G_j(q_i)\leq 0,
+\qquad i=1,\ldots,K,\ j\in\mathcal I.
+\end{aligned}
+\end{equation}
+This finite dimensional problem enforces feasibility at the polygonal
+corner points. Increasing $K$ gives a finer approximation of the
+continuous shortest feasible path problem.
+
+The formulation in~\cite{turizo_discrete_2025} uses an equivalent
+constant speed form that is more convenient for a Newton-type
+interior point method. Given a partition $\{t_0= 0, t_1, \dots, t_K, t_{K+1}=1 \}$,
+define
+\[
+    w_k
+    =
+    \frac{1}{(t_k-t_{k-1})^2\|q_{K+1}-q_0\|^2},
+    \quad k=1,\ldots,K+1.
+\]
+The discrete shortest path problem is then written as
+\begin{equation}
+\label{eq:discrete_shortest_path_constant_speed}
+\begin{aligned}
+&\min_{q_1,\ldots,q_K} \
+ \frac{1}{K+1}
+\sum_{k=1}^{K+1} w_k \|q_k-q_{k-1}\|^2\\
+&\text{s.t.}\quad
+ w_{i+1}\|q_{i+1}-q_i\|^2
+=
+w_i\|q_i-q_{i-1}\|^2,
+\quad i=1,\ldots,K,\\
+ &\qquad G_j(q_i)<0,
+\quad i=1,\ldots,K,\ j\in\mathcal I.
+\end{aligned}
+\end{equation}
+The equality constraints require all linear segments to have equal
+parameterized speed. The strict inequalities reflect the use of an
+interior point method.
+
+For OPF feasible regions, the generic points $q_i$ are instantiated
+using the OPF control and state variables. Let $u$ denote the vector of
+controlled variables and let $x$ denote the vector of voltage states,
+related by the power flow equations
+\[
+    f(x,u)=0.
+\]
+For each intermediate point, define the extended variable
+\[
+    p_i=
+    \begin{bmatrix}
+    u_i\\
+    x_i
+    \end{bmatrix},
+    \qquad i=1,\ldots,K.
+\]
+The OPF version of~\eqref{eq:discrete_shortest_path_constant_speed}
+therefore takes the form
+\begin{equation}
+\label{eq:opf_discrete_shortest_path}
+\begin{aligned}
+&\min_{p_1,\ldots,p_K}\ 
+ \frac{1}{K+1}
+\sum_{k=1}^{K+1} w_k \|u_k-u_{k-1}\|^2\\
+&\text{s.t.}\quad
+ w_{i+1}\|u_{i+1}-u_i\|^2
+=
+w_i\|u_i-u_{i-1}\|^2,
+\quad i=1,\ldots,K,\\
+ &\qquad f(x_i,u_i)=0,
+\quad i=1,\ldots,K,\\
+ &\qquad G_j(p_i)<0,
+\quad i=1,\ldots,K,\ j\in\mathcal I.
+\end{aligned}
+\end{equation}
+Here, the objective measures the length of the path in the controlled
+variables, while the constraints enforce constant speed, power flow
+feasibility, and OPF engineering limits at each intermediate point.
+
+The nonlinear program~\eqref{eq:opf_discrete_shortest_path} is solved
+in~\cite{turizo_discrete_2025} using a log-barrier interior point method.
+Because the objective and constant speed constraints only couple
+neighboring path points, while the power flow and inequality constraints
+are local to each $p_i$, the Newton system has a sparse block tridiagonal
+structure. A feasible starting path is generated by beginning with the
+straight line path between the endpoints and then solving a sequence of
+relaxed problems whose constraints are gradually tightened.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Methodology}
+
+
+\subsection{Problem Setup and Assumptions}
+% We consider (locally) optimal solutions to a non-convex optimization problem:
+% \[
+% x_\star = \argmin_{x \in \setX} \; f(x),
+% \]
+% where $\setX \subset \R^d$ is a \textit{non-convex} feasible space, and $f : \R^d \to \R$ is a non-linear objective function, not necessarily convex.
+Let $S \subset \mathbb{R}^n$ be the feasible set of a given optimization problem satisfying the following assumptions:
+\begin{enumerate}
+    \item[\textnormal{(A1)}] $S$ is compact (i.e., closed and bounded).
+    \item[\textnormal{(A2)}] $S$ is path connected; for any $x,y \in S$, there exists a continuous path $\gamma : [0,1] \to S$ with $\gamma(0) = x$ and $\gamma(1) = y$.
+    \item[\textnormal{(A3)}] There is a Borel probability measure on $S$ with full support.
+\end{enumerate}
+\begin{remark}
+    Since a general OPF feasible space can be interpreted as the intersection of semi-algebraic sets, if we restrict ourself to one particular component of the feasible space (as there can be multiple disconnected components of the optimal power flow feasible space \cite{molzahn_computing_2017}), then \cite[Prop 2.5.13]{bochnak_real_1998} guarantees that there exists a continuous semi-algebraic (hence, piecewise $C^1$) path between any two points in this set. This justifies (A2); Section~\ref{subsec:disconnected} extends the metric to feasible spaces with multiple disconnected components.
+\end{remark}
+With (A3), we will let $\mu$ denote the uniform probability distribution on $S$:
+\[
+d\mu(x) := \frac{1}{\mathrm{Vol}(S)} \mathbf{1}_S (x) dx
+\]
+where $\mathbf{1}_S$ is the indicator function of $S$ and $dx$ denotes the Lebesgue measure on $\R^n$.
+For any two points $x,y\in S$, let $d_{S}(x,y)$ denote the length of the shortest path \emph{contained entirely in $S $} connecting $x$ and $y$, and let $\norm{x-y}$ denote the Euclidean distance between $x$ and $y$. We define the \emph{convexity ratio} $\rho : S \times S \to \R$ as
+\[
+\rho(x,y) = \begin{cases} \dfrac{\|x - y\|}{d_S(x, y)} & \text{if } x \neq y, \\ 1 & \text{if } x = y. \end{cases}
+\]
+where we take the convention that $\rho(x,x) = 1$ since the ``detour" is vacuously zero. We now prove the following lemma then give some properties of the convexity ratio.
+
+\begin{lemma}[Closed Sublevel Sets of $d_S$]\label{lem:sublevel-sets}
+    Under (A1)–(A2), for any $c \geq 0$, the set $\{(x,y) \in S \times S : d_S(x,y) \leq c\}$ is closed in $S \times S$. Hence $d_S$ is lower semicontinuous and Borel measurable on $S \times S$.
+\end{lemma}
+\begin{proof}
+    Let $(x_m, y_m) \to (x,y)$ with $d_S(x_m, y_m) \leq c$. Choose paths $\gamma_m: [0,1] \to S$ with $\mathrm{length}(\gamma_m) \leq c + 1/m$. By the arc length reparameterization fact, assume each $\gamma_m$ is $(c+1)$-Lipschitz. By Arzel\'a-Ascoli, a subsequence converges uniformly to $\gamma^*: [0,1] \to S$ with $\gamma^*(0) = x$, $\gamma^*(1) = y$. By l.s.c. of length: $\mathrm{length}(\gamma^*) \leq \liminf_m \mathrm{length}(\gamma_m) \leq c$. Hence $d_S(x,y) \leq c$.\qed
+\end{proof}
+
+\begin{proposition}
+    Let $S \subset \mathbb{R}^n$ be path connected.
+    \begin{enumerate}[label=(\roman*)]
+        \item $\rho(x, y) \in (0, 1]$ $\forall x, y \in S$.
+        \item $\rho(x, y) = \rho(y, x)$ $\forall x, y \in S$.
+        \item For $x \neq y$: $\rho(x, y) = 1$ if and only if the line segment $[x, y] \subset S$.
+        \item The function $\rho: S \times S \to (0, 1]$ is Borel measurable.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    We directly prove the properties sequentially. 
+    
+(i) For $x = y$, $\rho(x,y) = 1 \in (0,1]$ by definition. For $x \neq y$ the denominator satisfies $d_S(x,y) \geq \|x - y\| > 0$ by Proposition 2(iv) and the fact that $x \neq y$. Hence $\rho(x,y)$ is a well-defined positive real number. Moreover,
+$$\rho(x,y) = \frac{\|x - y\|}{d_S(x,y)} \leq \frac{\|x-y\|}{\|x-y\|} = 1,$$
+and $\rho(x,y) > 0$ since both numerator and denominator are strictly positive. Thus $\rho(x,y) \in (0, 1]$.
+
+(ii) For $x = y$, both sides equal 1. For $x \neq y$,
+$$\rho(x,y) = \frac{\|x-y\|}{d_S(x,y)} = \frac{\|y-x\|}{d_S(y,x)} = \rho(y,x),$$
+since $\|x-y\| = \|y-x\|$ and $d_S(x,y) = d_S(y,x)$ by Proposition 2(ii).
+
+(iii) $(\Leftarrow)$ If $[x,y] \subset S$, the linear path $\gamma(t) = x + t(y-x)$ is feasible with $\mathrm{length}(\gamma) = \|y-x\|$. So $d_S(x,y) \leq \|x-y\|$. Combined with $d_S \geq \|x-y\|$: $d_S = \|x-y\|$, hence $\rho = 1$.
+
+$(\Rightarrow)$ Suppose $\rho(x,y) = 1$, i.e., $d_S(x,y) = \|x-y\|$. Choose rectifiable paths $\gamma_k: [0,1] \to S$ from $x$ to $y$ with $\mathrm{length}(\gamma_k) \to \|x-y\|$. By the arc length reparameterization fact, we may assume each $\gamma_k$ is $L_k$-Lipschitz on $[0,1]$ with $L_k = \mathrm{length}(\gamma_k) \leq \|x-y\| + 1$ for all large $k$. The family is therefore equi-Lipschitz (with constant $\|x-y\| + 1$) and uniformly bounded (since $S$ is compact). By Arzel\'a-Ascoli, a subsequence converges uniformly to $\gamma^*: [0,1] \to \mathbb{R}^n$. Since $S$ is closed: $\gamma^*(t) \in S$ for all $t$, and $\gamma^*(0) = x$, $\gamma^*(1) = y$. By lower semicontinuity of length under uniform convergence \cite[Prop 2.3.4]{burago_course_2001}:
+\[
+\mathrm{length}(\gamma^*) \leq \liminf_k \mathrm{length}(\gamma_k) = \|x-y\|.
+\]
+Combined with Lemma \ref{lem:sublevel-sets}, $\mathrm{length}(\gamma^*) = \|x-y\|$. By the equality case of Lemma \ref{lem:sublevel-sets}, $\gamma^*$ traces $[x,y]$ monotonically. Hence $[x,y] = \gamma^*([0,1]) \subset S$.
+
+(iv) By Lemma \ref{lem:sublevel-sets} on $\Delta = \{(x,x) : x \in S\}$ closed, $\rho \equiv 1$. On $(S \times S) \setminus \Delta$ open in $S \times S$, $\rho = \|x-y\|/d_S(x,y)$ where the numerator is continuous and positive, and the denominator is l.s.c. (hence Borel measurable) and positive ($d_S(x,y) \geq \|x-y\| > 0$). We claim $\rho$ is Borel measurable on $(S \times S) \setminus \Delta$.
+
+Since $d_S$ is l.s.c., the map $1/d_S$ is upper semicontinuous (u.s.c.) on $(S \times S) \setminus \Delta$. The product of the continuous function $\|x-y\|$ with the u.s.c. function $1/d_S(x,y)$ is Borel measurable since any u.s.c. function is Borel measurable, and the product of Borel measurable functions is Borel measurable. Since $\rho$ is Borel measurable on both $\Delta$ and $(S \times S) \setminus \Delta$, and these are Borel sets, $\rho$ is Borel measurable on $S \times S$. \qed
+\end{proof}
+
+
+\begin{corollary}
+    Let $S_1 \subset S_2$ be two sets both satisfying (A1)–(A2). For any $x, y \in S_1$,
+    \[
+    \rho_{S_2}(x, y) \geq \rho_{S_1}(x, y)
+    \]
+    In other words, enlarging the feasible set can only monotonically increase the convexity ratio. 
+\end{corollary}
+\begin{proof}
+    Since $S_1 \subset S_2$, by Proposition 2(v), $d_{S_2}(x,y) \leq d_{S_1}(x,y)$. The numerator $\|x - y\|$ is independent of the set. Hence
+    \[
+    \rho_{S_2}(x,y) = \frac{\|x-y\|}{d_{S_2}(x,y)} \geq \frac{\|x-y\|}{d_{S_1}(x,y)} = \rho_{S_1}(x,y).
+    \] \qed
+\end{proof}
+
+In this paper, we use the shortest feasible path algorithm of \cite{turizo_discrete_2025} as the core oracle.
+Given sampled feasible points $x,y\in S$, the oracle returns a
+piecewise linear feasible path length, denoted here by $\widehat d_{S,K}(x,y)$.
+Our empirical convexity ratio is then computed by replacing the ideal
+distance $d_S(x,y)$ with this discrete approximation. Thus,
+\[
+    \rho_K(x,y)
+    =
+    \frac{\|x-y\|}{\widehat d_{S,K}(x,y)}.
+\]
+When the distinction is not important, we write $d_S(x,y)$ for the
+shortest feasible path length returned by the oracle.
+
+
+\subsection{Global Convexity Metric}
+
+\begin{definition}
+    The \textit{global convexity metric} of S is 
+    \[
+    \mathcal{C}(S) = \mathbb{E}_{X, Y \, \stackrel{i.i.d.}{\sim} \mu}[\rho(X, Y)] = \iint_{S\times S} \rho(x, y) \, d\mu(x) \, d\mu(y)
+    \]
+\end{definition}
+The integral is well-defined because $\rho$ is Borel measurable and bounded ($0 < \rho \leq 1$), so $0 < \mathcal{C}(S) \leq 1.$ This allows us to have a nice interpretation of the value of this global convexity metric for a given feasible space. 
+\begin{theorem}[Characterization of Convexity]
+    Under assumptions (A1)–(A3):
+    \[
+    \mathcal{C}(S) = 1 \quad \iff \quad S \text{ is convex}.
+    \]
+\end{theorem}
+\begin{proof}
+$(\Leftarrow)$ Assume $S$ is convex. Then for any $x, y \in S$, the line segment $[x,y] \subset S$ by definition of convexity. By Proposition 3(iii), $\rho(x,y) = 1$ for all $x, y \in S$ with $x \neq y$, and $\rho(x,x) = 1$ by convention. Hence
+$$\mathcal{C}(S) = \iint_{S\times S} 1\, d\mu(x) \, d\mu(y) = 1.$$
+
+$(\Rightarrow)$ Assume $\mathcal{C}(S) = 1$. Since $\rho \leq 1$ and $\mathbb{E}[\rho] = 1$, the nonnegative function $1 - \rho$ has zero integral, so $\rho(X,Y) = 1$ $(\mu \otimes \mu)$-a.s. Define $f(x) = \int_S (1 - \rho(x,y)) \, d\mu(y) \geq 0$. By definition of $\mathcal{C}(S)$:
+\begin{align*}
+    \int_S f(x) \, d\mu(x) &= \iint_{S\times S} (1 - \rho(x,y)) \, d\mu(y) \, d\mu(x) \\
+    &= 1 - \mathcal{C}(S) = 0.
+\end{align*}
+Since $f \geq 0$ and $\int_S f \, d\mu = 0$, we conclude $f(x) = 0$ for $\mu$-a.e. $x$. Let $S_0 = \{x \in S : f(x) = 0\}$. Then $\mu(S_0) = 1$, and for every $x \in S_0$, the set $T_x = \{y \in S : \rho(x,y) = 1\}$ satisfies $\mu(T_x) = 1$. By the same reasoning, $\int_S (1 - \rho(x,y)) \, d\mu(y) = 0$ with $1 - \rho \geq 0$ implies $\rho(x,y) = 1$ for $\mu$-a.e. $y$.
+
+We claim $S_0$ is dense in $S$. Suppose otherwise; then there exist $p \in S$ and $r > 0$ with $B(p,r)\cap S_0=\emptyset$, so
+\(
+B(p,r)\cap S \subseteq S\setminus S_0.
+\)
+Since $B(p,r)\cap S$ is a nonempty relatively open subset of $S$, (A3) implies
+\(
+\mu(B(p,r)\cap S)>0,
+\)
+contradicting $\mu(S\setminus S_0)=0$.
+
+By the same argument, for any $x \in S_0$, the set $T_x$ (which has $\mu(T_x) = 1$) is dense in $S$. Now, fix $x_1, x_2 \in S_0$. Since $T_{x_1}$ is dense in $S$, choose $y_k \in T_{x_1}$ with $y_k \to x_2$. Since $\rho(x_1, y_k) = 1$, Proposition 3(iii) gives $[x_1, y_k] \subset S$. For any $t \in [0,1]$: $x_1 + t(y_k - x_1) \in S$ for all $k$, and $x_1 + t(y_k - x_1) \to x_1 + t(x_2 - x_1)$. Since $S$ is closed: $x_1 + t(x_2 - x_1) \in S$. Hence $[x_1, x_2] \subset S$.
+
+For any $a, b \in S$, choose $a_k \to a$ and $b_k \to b$ with $a_k, b_k \in S_0$ by density. Then $[a_k, b_k] \subset S$, so for each $t$, $a_k + t(b_k - a_k) \in S$, and $a_k + t(b_k - a_k) \to a + t(b - a) \in S$ by closedness. Hence $[a,b] \subset S$. \qed
+\end{proof}
+Additionally, this also gives other interpretations of the convexity metric value. In particular, if $\mathcal{C}(S) = 0.97$ for example, then on average, the straight line distance captures $97\%$ of the shortest feasible path. Or, in other words, the shortest feasible path is on average $3\%$ longer than the straight line. If $\mathcal{C}(S) \to 0$, then the set is severely nonconvex. This allows us to derive a basic concentration inequality on the measure of highly nonconvex pairs to give a quantitative sense of ``near convexity."
+
+\begin{corollary}
+    For any $\epsilon \in (0, 1)$, define the set of $\epsilon$-nonconvex pairs:
+    \[
+    \mathcal{N}_\epsilon = \{(x,y) \in S \times S : \rho(x,y) < 1 - \epsilon\}.
+    \]
+    Then
+    \[
+    (\mu \otimes \mu)(\mathcal{N}_\epsilon) \leq \frac{1 - \mathcal{C}(S)}{\epsilon}.
+    \]
+\end{corollary}
+\begin{proof}
+    We apply Markov's inequality to the nonnegative random variable $Z = 1 - \rho(X,Y) \geq 0$. We have $\mathbb{E}[Z] = 1 - \mathcal{C}(S)$. Then
+    \begin{align*}
+    (\mu \otimes \mu)(\mathcal{N}_\epsilon) &= \mathbb{P}(1 - \rho(X,Y) > \epsilon) \\
+    &= \mathbb{P}(Z > \epsilon) \leq \frac{\mathbb{E}[Z]}{\epsilon} = \frac{1 - \mathcal{C}(S)}{\epsilon}.
+    \end{align*}
+\end{proof}
+This tells us that, for example, if $\mathcal{C}(S) = 0.97$, then at most 30\% of point pairs can have $\rho < 0.90$ (i.e., detour $> 11\%$). Or, equivalently, at most 15\% of point pairs can have $\rho < 0.80$ (i.e., detour $> 25\%$). The values of this bound are worst case so there is some looseness in this inequality, but its generality gives you a guarantee purely from knowing $\mathcal{C}(S)$ without needing to know the distribution of $\rho$ over $S$. 
+
+\begin{algorithm}[h]
+\DontPrintSemicolon
+\caption{Empirical Nonconvexity Measure for an OPF Feasible Space}
+\label{alg:nonconvexity_measure_opf}
+
+\KwIn{OPF feasible set $S \subset \mathbb{R}^d$; initial feasible point $x^{(0)} \in S$; burn-in $B$; thinning factor $T$; number of retained samples $N$; pair budget $M$; shortest feasible path oracle $\textsc{ShortestPath}(x,y)$ returning $d_S(x,y)$.}
+\KwOut{Estimated convexity metric $\hat{\mathcal C}$ and pairwise ratios $\{\rho_{ij}\}$.}
+
+\textbf{Sampling step:}\;
+Use Algorithm~\ref{alg:hitandrun_opf} to generate samples $X_1,\dots,X_N \in S$\;
+
+\textbf{Pair selection step:}\;
+Let
+\[
+\mathcal I_N := \{(i,j): 1 \le i < j \le N\}.
+\]
+
+\eIf{$M \ge \binom{N}{2}$}{
+    Set $\mathcal P \gets \mathcal I_N$\;
+}{
+    Sample a subset $\mathcal P \subset \mathcal I_N$ of size $M$ uniformly without replacement\;
+}
+
+\textbf{Geodesic ratio step:}\;
+$R \gets 0$\;
+$q \gets |\mathcal P|$\;
+
+\ForEach{$(i,j) \in \mathcal P$}{
+    $d_{ij} \gets \textsc{ShortestPath}(X_i,X_j)$\;
+    $\rho_{ij} \gets \dfrac{\|X_i-X_j\|}{d_{ij}}$\;
+    $R \gets R + \rho_{ij}$\;
+}
+
+\textbf{Aggregation step:}\;
+\[
+\hat{\mathcal C} \gets \frac{R}{q},
+\]
+
+\Return{$\hat{\mathcal C},\{\rho_{ij}\}_{(i,j)\in\mathcal P}$}\;
+\end{algorithm}
+
+
+\subsection{Disconnected Feasible Sets}
+\label{subsec:disconnected}
+AC-OPF feasible spaces may consist of multiple path-connected components \cite{molzahn_computing_2017}, violating (A2). We extend the convexity ratio to this case by
+\[
+\rho(x,y) := 0 \qquad \text{whenever no feasible path joins } x \text{ and } y,
+\]
+which is the limiting value of $\|x-y\|/d_S(x,y)$ as $d_S(x,y) \to \infty$. Writing $S = \bigcup_k S_k$ as the (at most countable) union of its path-connected components and letting $X \leftrightarrow Y$ denote the event that $X$ and $Y$ lie in the same component, the global metric then factors as
+\begin{equation}
+\label{eq:disconnected_decomposition}
+\mathcal{C}(S) = P_{\mathrm{conn}} \cdot \mathbb{E}\bigl[\rho(X,Y) \mid X \leftrightarrow Y\bigr],
+\qquad
+P_{\mathrm{conn}} = \mathbb{P}(X \leftrightarrow Y) = \sum_k \mu(S_k)^2 .
+\end{equation}
+The two factors answer different questions --- how much pair mass is even mutually reachable, and how convex the components are internally --- so we report the pair $(P_{\mathrm{conn}}, \, \mathbb{E}[\rho \mid X \leftrightarrow Y])$ alongside their product. Note that the characterization of Theorem 1 survives the extension: if some two components carry positive measure then $P_{\mathrm{conn}} < 1$ and hence $\mathcal{C}(S) < 1$, consistent with $S$ being nonconvex.
+
+Two empirical caveats accompany \eqref{eq:disconnected_decomposition}. First, a failure of the feasible-path continuation of \cite{turizo_discrete_2025} is only \emph{evidence} of disconnection, not proof: the relaxation parameter can also stall on connected pairs. We therefore reconcile such failures against positive connectivity evidence --- pairs whose straight segment is entirely feasible, pairs for which a feasible path was found, and consecutive Hit-and-Run iterates whose connecting line segment was feasible by construction --- by merging samples into empirical components (a union-find pass over this evidence graph); path failures between samples thereby proven connected are reclassified as solver stalls and excluded from the estimate of $P_{\mathrm{conn}}$. Second, when the sampler is run as several chains (Section~\ref{subsec:diagnostics}), pooled samples weight components by chain allocation rather than by volume, so whenever more than one empirical component is detected we report per-component metrics and the component count rather than trusting the pooled average.
+
+\subsection{Segment Containment Kernel}
+This section introduces a second convexity ratio kernel that measures what fraction of the straight line segment between two points lies inside $S$. This kernel shares the key theoretical properties of $\rho$; in particular, it characterizes convexity while being potentially cheaper to compute since it does not require a shortest path oracle.
+
+\begin{definition}
+    For $x, y \in S$, define:
+    \[
+    r(x, y) = \begin{cases} \displaystyle\int_0^1 \mathbf{1}_S\!\bigl((1-t)x + ty\bigr)\, dt & \text{if } x \neq y, \\[6pt] 1 & \text{if } x = y. \end{cases}
+    \]
+\end{definition}
+Equivalently, $r(x,y) = \lambda_1\bigl(\{t \in [0,1] : (1-t)x + ty \in S\}\bigr)$, i.e., the Lebesgue measure of the set of parameter values for which the linearly interpolated point lies in $S$. Thus $r(x,y)$ is the fraction of the line segment $[x,y]$ that is contained in $S$. Now for some properties mirroring $\rho$,
+\begin{proposition}
+    Under (A1)-(A3),
+    
+(i) $r(x, y) \in [0, 1]$ for all $x, y \in S$.
+
+(ii) $r(x, y) = r(y, x)$ for all $x, y \in S$.
+
+(iii) For $x \neq y$, $r(x, y) = 1$ if and only if $[x, y] \subset S$.
+
+(iv) $r: S \times S \to [0, 1]$ is Borel measurable.
+\end{proposition}
+\begin{proof}
+(i) For $x = y$: $r = 1$ by definition. For $x \neq y$: $r$ is the Lebesgue measure of a subset of $[0,1]$, hence $r \in [0,1]$.
+
+(ii) The substitution $s = 1 - t$ gives $\int_0^1 \mathbf{1}_S((1-t)x + ty) \, dt = \int_0^1 \mathbf{1}_S(sx + (1-s)y) \, ds = r(y, x)$.
+
+(iii) $(\Leftarrow)$ If $[x,y] \subset S$, then $(1-t)x + ty \in S$ for all $t \in [0,1]$, so the integrand is identically 1 and $r = 1$.
+
+$(\Rightarrow)$ Suppose $r(x,y) = 1$, i.e., $\int_0^1 \mathbf{1}_S((1-t)x + ty) \, dt = 1$. Since $\mathbf{1}_S \leq 1$, this means $\mathbf{1}_S((1-t)x + ty) = 1$ for Lebesgue-a.e. $t \in [0,1]$. That is, $(1-t)x + ty \in S$ for a.e. $t$. The set $E = \{t \in [0,1] : (1-t)x + ty \in S\}$ is closed (since $S$ is closed and $t \mapsto (1-t)x + ty$ is continuous) and has full Lebesgue measure. A closed subset of $[0,1]$ with full Lebesgue measure must equal $[0,1]$. Hence $(1-t)x + ty \in S$ for all $t \in [0,1]$, i.e., $[x,y] \subset S$.
+
+(iv) We apply Tonelli's theorem to the function $f(x,y,t) = \mathbf{1}_S((1-t)x + ty)$ on the product space $(S \times S) \times [0,1]$. The map $\varphi: S \times S \times [0,1] \to \mathbb{R}^n$ defined by $\varphi(x,y,t) = (1-t)x + ty$ is continuous. Since $S$ is closed, $\mathbf{1}_S: \mathbb{R}^n \to \{0,1\}$ is Borel measurable. The composition $f = \mathbf{1}_S \circ \varphi$ is therefore Borel measurable on $S \times S \times [0,1]$.
+
+To apply Tonelli's theorem, we need $f$ to be measurable with respect to the product $\sigma$-algebra $\mathcal{B}(S \times S) \otimes \mathcal{B}([0,1])$. This follows from the fact that for second-countable topological spaces (which includes all subsets of $\mathbb{R}^n$), the Borel $\sigma$-algebra of the product space equals the product of the Borel $\sigma$-algebras, i.e., $\mathcal{B}(S \times S \times [0,1]) = \mathcal{B}(S \times S) \otimes \mathcal{B}([0,1])$. So Borel measurability on $S \times S \times [0,1]$ is exactly the product measurability required by Tonelli.
+
+Since $f \geq 0$ and is product-measurable, Tonelli's theorem gives that the integral $(x,y) \mapsto \int_0^1 \mathbf{1}_S((1-t)x + ty) \, dt$ is a Borel measurable function of $(x,y)$ on $S \times S$. Since $r$ agrees with this integral on $(S \times S) \setminus \Delta$ and equals the constant 1 on $\Delta$ (a closed set), $r$ is Borel measurable on $S \times S$. \qed
+\end{proof}
+\begin{remark}
+    Unlike $\rho$, the kernel $r$ can equal 0 even when $S$ is path connected. If the segment $[x,y]$ lies entirely outside $S$ except at its endpoints, then $r(x,y) = 0$ since the endpoints are a null set. The range of $r$ is $[0,1]$ rather than $(0,1]$.
+\end{remark}
+Now we can similarly define the global convexity metric under the separate kernel.
+\begin{definition}
+    Under (A1)–(A3):
+    \[
+    \mathcal{C}_2(S) = \mathbb{E}_{X, Y \stackrel{i.i.d.}{\sim} \mu}[r(X, Y)] = \iint_{S\times S}r(x, y) d\mu(x) d\mu(y).
+    \]
+Since $0 \leq r \leq 1$ and Borel measurable, the integral is well-defined and $0 \leq \mathcal{C}_2(S) \leq 1$.
+\end{definition}
+
+\begin{theorem}[Characterization of Convexity] Under (A1)-(A3):
+    \[
+    \mathcal{C}_2(S) = 1 \quad \iff \quad S \text{ is convex}.
+    \]
+\end{theorem}
+\begin{proof}
+    The proof is identical in structure to that of Theorem 1; the only property of the kernel used in that proof is the pointwise characterization $\rho(x,y) = 1 \text{ iff } [x,y] \subset S$ (Proposition 3(iii)), which $r$ also satisfies (Proposition 4(iii)). \qed
+\end{proof}
+
+
+
+\begin{remark}[Relation between the two kernels, and cost]
+For $x \neq y$, $r(x,y) = 1$ if and only if $\rho(x,y) = 1$, since both are equivalent to $[x,y] \subset S$ (Propositions 3(iii) and 4(iii)). The two kernels therefore flag exactly the same pairs as nonconvex and differ only in how they grade the violation: $1 - r$ measures how much of the segment escapes $S$, while $1 - \rho$ measures how much longer the best feasible detour is. Neither dominates the other pointwise, and empirically $\mathcal{C}_2$ can sit far below $\mathcal{C}$ on the same set (a large hole may force many segments out of $S$ while feasible paths route around it with little extra length; see Section~\ref{sec:numerical}). Computationally, $r(x,y)$ requires only the one-dimensional feasibility oracle of Algorithm~\ref{alg:line_oracle_opf} restricted to the segment $[x,y]$ --- on the order of $\|x-y\|/h$ feasibility probes at scan resolution $h$, with no path continuation --- which in our experiments is roughly two orders of magnitude cheaper than one evaluation of the shortest-path oracle. Finally, if $x$ and $y$ lie in different path-connected components then necessarily $r(x,y) < 1$, so $\mathcal{C}_2$ is sensitive to disconnection (Section~\ref{subsec:disconnected}) without ever invoking a path solver. These properties make $\hat{\mathcal{C}}_2$ a natural cheap cross-check for $\hat{\mathcal{C}}$: we compute both on the identical pair set.
+\end{remark}
+
+\subsection{Estimation of Convexity Metric}
+In this section, we utilize the theory of U-statistics to derive an estimator of our convexity metric. 
+\begin{definition}
+    Given i.i.d. samples $X_1, \ldots, X_N \sim \mu$ on $S$ (with $N \geq 2$), the \textit{empirical convexity metric} is
+    \[
+    \hat{\mathcal{C}}_N = \binom{N}{2}^{-1} \sum_{1 \leq i < j \leq N} \rho(X_i, X_j).
+    \]
+\end{definition}
+In particular this is a U-statistic of order 2 with kernel function as the convexity ratio $h(x,y) = \rho(x,y)$. In addition, this kernel function holds four important properties
+\begin{enumerate}
+    \item Real-valued: $\rho: S \times S \to \mathbb{R}$ by definition.
+    \item Symmetric: $\rho(x,y) = \rho(y,x)$ from Proposition 3(ii).
+    \item Borel measurable: Holds from Proposition 3(iv). 
+    \item Square-integrable: $\mathbb{E}[\rho(X_1, X_2)^2] < \infty$. Since $0 < \rho(x,y) \leq 1$, we have $\rho(x,y)^2 \leq 1$, so $\mathbb{E}[\rho^2] \leq 1 < \infty$.
+\end{enumerate}
+\begin{corollary}
+    The Strong Law of Large Numbers (SLLN) holds s.t. $\hat{\mathcal{C}}_N \xrightarrow{a.s.} \mathcal{C}(S)$ as $N\to\infty$.
+\end{corollary}
+\begin{proof}
+    By SLLN for U-statistics in \cite{Hoeffding1961}, if $h$ is symmetric, measurable, and $\mathbb{E}[|h|] < \infty$, then $U_N \to \mathbb{E}[h]$ a.s. Our kernel satisfies all conditions from above, thus the desired result holds. \qed
+\end{proof}
+\begin{corollary}
+    $\hat{\mathcal{C}}_N$ is an unbiased estimator; i.e. $\forall N \geq 2$, 
+    \[
+    \mathbb{E}[\hat{\mathcal{C}}_N] = \mathcal{C}(S).
+    \]
+\end{corollary}
+\begin{proof}
+    By linearity of expectation,
+    $$\mathbb{E}[\hat{\mathcal{C}}_N] = \binom{N}{2}^{-1} \sum_{1 \leq i < j \leq N} \mathbb{E}[\rho(X_i, X_j)].$$
+    Since $X_1, \ldots, X_N$ are i.i.d. with distribution $\mu$, for any $i < j$, the pair $(X_i, X_j)$ has the same joint distribution as $(X_1, X_2)$, which is $\mu \otimes \mu$. Hence $\mathbb{E}[\rho(X_i, X_j)] = \mathbb{E}[\rho(X_1, X_2)] = \mathcal{C}(S)$ for all $i < j$. There are $\binom{N}{2}$ terms in the sum, so
+    $$\mathbb{E}[\hat{\mathcal{C}}_N] = \binom{N}{2}^{-1} \cdot \binom{N}{2} \cdot \mathcal{C}(S) = \mathcal{C}(S).$$ \qed
+\end{proof}
+Additionally, since $\rho$ is bounded and takes values in $(0, 1]$, we can obtain non-asymptotic bounds of its error.
+\begin{proposition} \label{prop:nonasymtotic_bound}
+    For any $\varepsilon > 0$ and $N \geq 2$,
+    \[
+    \mathbb{P}\left( \left| \hat{\mathcal{C}}_N - \mathcal{C}(S) \right| > \varepsilon \right) \leq 2 \exp\left( -2\left\lfloor N/2 \right\rfloor \varepsilon^2 \right).
+    \]
+\end{proposition}
+\begin{proof}
+    We apply Hoeffding's inequality from \cite{hoeffding_probability_1963} for a U-statistic $U_N$ of order 2 with kernel taking values in $[a, b]$,
+    \[
+    \mathbb{P}(|U_N - \mathbb{E}[U_N]| > \varepsilon) \leq 2 \exp\left( -\frac{2\lfloor N/2 \rfloor \varepsilon^2}{(b - a)^2} \right).
+    \]
+
+    Our kernel $\rho$ takes values in $(0, 1] \subset [0, 1]$. Setting $a = 0$ and $b = 1$, so $(b-a)^2 = 1$ and
+    \[
+    \mathbb{P}\left(|\hat{\mathcal{C}}_N - \mathcal{C}(S)| > \varepsilon\right) \leq 2 \exp\left(-2\lfloor N/2 \rfloor \varepsilon^2\right)
+    \]\qed
+\end{proof}
+This allows us to derive finite sample complexity for a desired accuracy of the estimated convexity metric.
+\begin{corollary}
+    To achieve an error of at most $\varepsilon$ with probability $1-\delta$, it suffices to take number of samples equal~to 
+    \[
+    N \geq \frac{1}{\varepsilon^2} \log\left(\frac{2}{\delta}\right) + 2.
+    \]
+\end{corollary}
+\begin{proof}
+    From Prop \ref{prop:nonasymtotic_bound}, it suffices to invert the inequality $2\exp(-2\lfloor N/2 \rfloor \varepsilon^2) \leq \delta$, i.e., $\lfloor N/2 \rfloor \geq \frac{1}{2\varepsilon^2} \log(2/\delta)$. Taking $N \geq \varepsilon^{-2}\log(2/\delta) + 2$ ensures $\lfloor N/2 \rfloor \geq \frac{1}{2}\varepsilon^{-2}\log(2/\delta)$. 
+\end{proof}
+\begin{remark}
+Notice this bound is independent of the feasible space geometry or dimension, this is because it does not account of the cost of computing the shortest path oracle $d_S$. A particular space $S$ can have pairs of points that cost more than other pairs to compute $d_S$.
+\end{remark}
+
+
+\section{Algorithmic Considerations}
+\subsection{Incomplete U-Statistics for Scalability}
+The full U-statistic requires $\binom{N}{2}$ shortest-path evaluations. For large $N$, this is prohibitive.
+\begin{definition}
+    Let $\mathcal{M} \subset \{(i,j) : 1 \leq i < j \leq N\}$ be $M$ pairs chosen uniformly at random. The \textit{incomplete U-statistic} is
+    \[
+    \hat{\mathcal{C}}_{N,M} = \frac{1}{M}\sum_{(i,j) \in \mathcal{M}} \rho(X_i, X_j).
+    \]
+\end{definition}
+\begin{proposition}\label{prop:incomplete_ustat}
+Let
+\[
+\mathcal{I}_N := \{(i,j): 1 \le i < j \le N\}, \quad K := |\mathcal{I}_N| = \binom{N}{2}.
+\]
+Let \(\mathcal{M} \subset \mathcal{I}_N\) be a subset of size \(M\), chosen uniformly at random without replacement from \(\mathcal{I}_N\), independently of \(X_1,\dots,X_N\). Define
+\[
+\hat{\mathcal{C}}_{N,M} := \frac{1}{M}\sum_{(i,j)\in \mathcal{M}} \rho(X_i,X_j).
+\]
+Then
+
+\begin{enumerate}
+    \item[(i)] \(\mathbb{E}[\hat{\mathcal{C}}_{N,M}\mid X_1,\dots,X_N] = \hat{\mathcal{C}}_N\). In particular,
+    \[
+    \mathbb{E}[\hat{\mathcal{C}}_{N,M}] = \mathcal{C}(S).
+    \]
+
+    \item[(ii)] For every \(\varepsilon > 0\),
+    \[
+    \mathbb{P}\!\left(\left|\hat{\mathcal{C}}_{N,M} - \hat{\mathcal{C}}_N\right| > \varepsilon \,\middle|\, X_1,\dots,X_N\right)
+    \le
+    2\exp(-2M\varepsilon^2).
+    \]
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For each \((i,j)\in \mathcal{I}_N\), set
+\[
+Z_{ij} := \rho(X_i,X_j)\in[0,1].
+\]
+Then the complete U-statistic can be written as the finite-population mean
+\[
+\hat{\mathcal{C}}_N = \frac{1}{K}\sum_{(i,j)\in \mathcal{I}_N} Z_{ij},
+\qquad K=\binom{N}{2},
+\]
+and the incomplete U-statistic is the sample mean of \(M\) values drawn uniformly without replacement from the finite population \(\{Z_{ij}\}_{(i,j)\in\mathcal{I}_N}\)
+\[
+\hat{\mathcal{C}}_{N,M} = \frac{1}{M}\sum_{(i,j)\in\mathcal{M}} Z_{ij}.
+\]
+
+\textit{(i)} Conditional on \(X_1,\dots,X_N\), each index pair in \(\mathcal{I}_N\) is equally likely to be selected into \(\mathcal{M}\). Hence the conditional expectation of the sample mean equals the population mean
+\[
+\mathbb{E}[\hat{\mathcal{C}}_{N,M}\mid X_1,\dots,X_N]
+=
+\frac{1}{K}\sum_{(i,j)\in \mathcal{I}_N} Z_{ij}
+=
+\hat{\mathcal{C}}_N.
+\]
+Taking expectations and using Proposition~\ref{prop:nonasymtotic_bound} together with the unbiasedness of \(\hat{\mathcal{C}}_N\), we obtain
+\[
+\mathbb{E}[\hat{\mathcal{C}}_{N,M}]
+=
+\mathbb{E}\!\left[\mathbb{E}[\hat{\mathcal{C}}_{N,M}\mid X_1,\dots,X_N]\right]
+=
+\mathbb{E}[\hat{\mathcal{C}}_N]
+=
+\mathcal{C}(S).
+\]
+
+\textit{(ii)} Conditional on \(X_1,\dots,X_N\), the quantities \(\{Z_{ij}\}_{(i,j)\in\mathcal{I}_N}\) are fixed numbers in \([0,1]\), and \(\hat{\mathcal{C}}_{N,M}\) is their sample mean under sampling without replacement. Therefore Hoeffding's inequality for sampling without replacement from bounded populations yields
+\begin{align*}
+\mathbb{P}\!\left(\left|\hat{\mathcal{C}}_{N,M} - \hat{\mathcal{C}}_N\right| > \varepsilon \,\middle|\, X_1,\dots,X_N\right)
+&\le
+2\exp\!\left(-\frac{2M\varepsilon^2}{(1-0)^2}\right) \\
+&=
+2\exp(-2M\varepsilon^2).
+\end{align*}
+This proves the desired claim. \qed
+\end{proof}
+
+\begin{corollary}\label{cor:incomplete_ustat_to_target}
+For any \(\varepsilon_1,\varepsilon_2>0\),
+\begin{align*}
+\mathbb{P}\left(\left|\hat{\mathcal{C}}_{N,M}-\mathcal{C}(S)\right|>\varepsilon_1+\varepsilon_2\right)
+\le&
+\ 2\exp(-2M\varepsilon_1^2) \\
+&+
+2\exp\left(-2\lfloor N/2\rfloor \varepsilon_2^2\right).
+\end{align*}
+
+In particular, setting \(\varepsilon_1=\varepsilon_2=\varepsilon/2\) gives
+\begin{align*}    
+\mathbb{P}\!\left(\left|\hat{\mathcal{C}}_{N,M}-\mathcal{C}(S)\right|>\varepsilon\right)
+\le& \
+2\exp\!\left(-\frac{M\varepsilon^2}{2}\right) \\
+&+
+2\exp\!\left(-\frac{\lfloor N/2\rfloor\varepsilon^2}{2}\right).
+\end{align*}
+\end{corollary}
+
+\begin{proof}
+By the triangle inequality,
+\[
+\left|\hat{\mathcal{C}}_{N,M}-\mathcal{C}(S)\right|
+\le
+\left|\hat{\mathcal{C}}_{N,M}-\hat{\mathcal{C}}_N\right|
++
+\left|\hat{\mathcal{C}}_N-\mathcal{C}(S)\right|.
+\]
+Hence
+\begin{align*}
+\left\{\left|\hat{\mathcal{C}}_{N,M}-\mathcal{C}(S)\right|>\varepsilon_1+\varepsilon_2\right\}
+\subseteq
+&\left\{\left|\hat{\mathcal{C}}_{N,M}-\hat{\mathcal{C}}_N\right|>\varepsilon_1\right\} \\
+&\cup
+\left\{\left|\hat{\mathcal{C}}_N-\mathcal{C}(S)\right|>\varepsilon_2\right\}.
+\end{align*}
+Applying the union bound, then Proposition~\ref{prop:incomplete_ustat}(ii) and Proposition~\ref{prop:nonasymtotic_bound} yields the result. \qed
+\end{proof}
+
+\subsection{Robustness to Approximate Shortest Paths}
+Any feasible path upper bounds $d_S$, so a shortest path oracle always satisfies $\hat{d} \geq d_S$. We bound the impact of error from the oracle in \cite{turizo_discrete_2025}.
+\begin{proposition}[Multiplicative Error]
+    If $d_S(x,y) \leq \hat{d}(x,y) \leq (1+\eta)d_S(x,y)$ for all $x,y$ and some $\eta \geq 0$, and $\hat{\rho} = \|x-y\|/\hat{d}(x,y)$, then
+    \[
+    \frac{\rho(x,y)}{1+\eta} \leq \hat{\rho}(x,y) \leq \rho(x,y), \quad \frac{\mathcal{C}(S)}{1+\eta} \leq \hat{\mathcal{C}}^{\sim}(S) \leq \mathcal{C}(S).
+    \]
+\end{proposition}
+\begin{proof}
+    $\hat{d} \geq d_S$ gives $\hat{\rho} \leq \rho$. $\hat{d} \leq (1+\eta)d_S$ gives $\hat{\rho} \geq \rho/(1+\eta)$. Integrating gives the desired result. \qed
+\end{proof}
+\begin{proposition}[Additive Error]
+    If $d_S(x,y) \leq \hat{d}(x,y) \leq d_S(x,y) + \delta$ for all $x, y$ and some $\delta \geq 0$, then for $x \neq y$
+    \[
+    \rho(x,y) - \hat{\rho}(x,y) \leq \frac{\|x-y\| \cdot \delta}{d_S(x,y)^2} = \frac{\rho(x,y) \cdot \delta}{d_S(x,y)} \leq \frac{\delta}{d_S(x,y)}.
+    \]
+    In particular, if we restrict to pairs with $\|x - y\| \geq r > 0$, then $d_S(x,y) \geq r$ and the pointwise error is at most $\delta / r$.
+\end{proposition}
+\begin{proof}
+    Since $\hat{d} \geq d_S$, $\hat{\rho} \leq \rho$, so $\rho - \hat{\rho} \geq 0$. For the upper bound,
+    \begin{align*}
+    \rho - \hat{\rho} &= \|x-y\|\left(\frac{1}{d_S(x,y)} - \frac{1}{\hat{d}(x,y)}\right) \\
+    &= \|x-y\| \cdot \frac{\hat{d}(x,y) - d_S(x,y)}{d_S(x,y) \cdot \hat{d}(x,y)}.
+    \end{align*}
+    Using $\hat{d} - d_S \leq \delta$ and $\hat{d} \geq d_S$,
+    \[
+    \rho - \hat{\rho} \leq \frac{\|x-y\| \cdot \delta}{d_S(x,y)^2}.
+    \] \qed
+\end{proof}
+\begin{remark}
+    The multiplicative bound is uniform and assumption-free; the additive bound  is tighter for pairs that are well-separated ($d_S$ bounded away from 0). In practice, both bounds are useful; the algorithm in \cite{turizo_discrete_2025} reports objective function gaps $< 1\%$, suggesting $\eta \lesssim 0.01$.
+\end{remark}
+
+We present an algorithm based on the \textit{Random Directions Algorithm} \cite{smith_efficient_1984} which is an MCMC-type algorithm.
+
+
+% \subsection{Generating samples}
+
+% \subsubsection{Volume ratio estimators}
+
+% \subsubsection{Rate of convergence on volume ratio estimators}
+
+
+% \subsubsection{Line sampling}
+% \begin{itemize}
+%     \item Sample from unit sphere unifromly to get the direction vector $\vv$ 
+%     \item Center of the line 
+%     \[
+%     \vu_k = \vu_{k-1} + t \vv.
+%     \]
+%      \item Evaluate inequalities at the point $\vu_k$ where $\vv \in \mathbb{S}^{d-1}$, and $t \in \R$. The result will be a function of the scalar $t$.
+%     \item Projecting the inequalities onto scalar quadratics--what happens when we evaluate the inequality at each point on the line? We have constraints of the form
+%     \[
+%     f_i(\vu_k) \leq 0 \quad i=1,\ldots,N. 
+%     \]
+%     \item Expressing in terms of $t$ yields a scalar quadratic in $t$.
+%     \item For $t=0$, the inequality holds, so since the constraint is a quadratic, it contains the origin and is at most two intervals.
+%     \item Doing this for all inequalities yields a representation of the feasible space described by constraint $f_i(\cdot)$ as the finite union of \textit{disjoint intervals} $\setA_h \subset \R$:
+%     \[
+%     \setT_i := \bigcap_{h=1}^H \setA_h^c = \bigcup_{h=1}^H \setA_h,
+%     \]
+%     where $\setT_i \supseteq \setS$, and
+%     \[
+%     \setS = \bigcap_{i=1}^N \setT_i.
+%     \]
+%     \item So it suffices to find a $t_k$ 
+%     \item The unfortunate part is that we also have inequalities of the form
+%     \[
+%     g_j(\vx_k) \leq 0,
+%     \]
+%     and equality constraints of the form
+%     \[
+%     \vpsi(\vx_k,\vu_k) = \vzero,
+%     \]
+%     where $\vx_k := \vphi^{-1}\p{\vu_k}$. 
+%     \item Note that $\vpsi$ is pathological. In practice, it is always computed using iterative methods and is not known to have any closed form expressions
+%     \item \textbf{\textit{Can we compute a relaxation of the feasible sets defined as}}
+%     \[
+%     \setC_j = \c{\vx \: : \: g_j\p{\vphi^{-1}\p{\vu_k}} \leq 0}, \quad j=1,\ldots
+%     \]
+%     In particular, can we find a relaxation of $\setC_j$ in terms of a finite union of intervals?
+%     \item In the most general case, $\setC_j$ is a union of countably many disjoint intervals. We desire a finite, small number of intervals containing $\setC_j$ rather tightly.
+% \end{itemize}
+
+% \subsubsection{Empirical nonconvexity measure}
+
+\subsection{Algorithm}
+\begin{algorithm}[h]
+\DontPrintSemicolon
+\caption{Hit-and-Run Sampling on an OPF Feasible Region}
+\label{alg:hitandrun_opf}
+
+\KwIn{Feasible set $S \subset \mathbb{R}^d$ for a chosen OPF formulation/component; initial feasible point $x^{(0)} \in S$; burn-in $B$; thinning factor $T$; number of retained samples $N$.}
+\KwOut{Samples $X_1,\dots,X_N \in S$ approximately distributed according to the uniform law on $S$.}
+
+$k \gets 0$\;
+$r \gets 0$\;
+$x \gets x^{(0)}$\;
+
+\While{$r < N$}{
+    Sample a random direction $u \sim \mathrm{Unif}(\mathbb{S}^{d-1})$\;
+    
+    Compute the feasible line set
+    \[
+    \Lambda(x,u) := \{\lambda \in \mathbb{R} : x + \lambda u \in S\}.
+    \]
+    
+    Decompose $\Lambda(x,u)$ into disjoint intervals
+    \[
+    \Lambda(x,u) = \bigcup_{\ell=1}^{L} [a_\ell,b_\ell].
+    \]
+    
+    Sample one interval $[a_\ell,b_\ell]$ with probability
+    \[
+    \frac{b_\ell-a_\ell}{\sum_{m=1}^{L}(b_m-a_m)}.
+    \]
+    
+    Sample $\lambda \sim \mathrm{Unif}([a_\ell,b_\ell])$\;
+    
+    Update
+    \[
+    x \gets x + \lambda u.
+    \]
+    
+    $k \gets k+1$\;
+    
+    \If{$k > B$ \textbf{and} $(k-B) \bmod T = 0$}{
+        $r \gets r+1$\;
+        $X_r \gets x$\;
+    }
+}
+\Return{$X_1,\dots,X_N$}\;
+\end{algorithm}
+
+
+\begin{fact}
+    From \cite{smith_efficient_1984, belisle_hit-and-run_1993}, if $S$ is bounded and $\mathrm{Vol}(S) > 0$, the Hit-and-Run chain is \textit{Harris ergodic} with unique stationary distribution $\mu$.
+\end{fact}
+
+\begin{remark}[Direction distributions and preconditioning]
+\label{rem:precond}
+Algorithm~\ref{alg:hitandrun_opf} draws directions uniformly from $\mathbb{S}^{d-1}$, but the uniform stationary law is preserved under any direction distribution whose density on the sphere is symmetric ($\nu(u) = \nu(-u)$) and everywhere positive \cite{belisle_hit-and-run_1993}: because the feasible line set $\Lambda$ is the same object for every point of the same line, the transition density $p(x \to y) \propto \nu(u_{xy}) / \bigl(\lambda_1(\Lambda)\,\|x-y\|^{d-1}\bigr)$ is symmetric in $(x,y)$, so detailed balance with respect to $\mu$ holds. Our implementation exploits this freedom to counteract the strong anisotropy of AC-OPF feasible sets: directions are generated as $u = Lz/\|Lz\|$ with $z \sim \mathcal{N}(0, I_d)$ and $L$ a fixed full-rank factor with $LL^\top = \widehat\Sigma + \varepsilon \, \mathrm{diag}(w^2)$, where $\widehat\Sigma$ is the sample covariance of a pilot cloud of AC-OPF solutions computed under randomized interior-target quadratic objectives, $w$ collects the control-variable box widths, and $\varepsilon > 0$ floors the variance of every free coordinate. The resulting angular central Gaussian density is symmetric and positive, so the chain still targets $\mu$; the preconditioner affects only the mixing rate, and full rank of $L$ ensures no direction is ever excluded.
+\end{remark}
+\begin{proposition}
+    Let $\{X_k\}_{k \geq 0}$ be a positive Harris-recurrent, aperiodic Markov chain on $S$ with stationary distribution $\mu$, started from any $x_0 \in S$. Then
+    \[
+    \hat{\mathcal{C}}_N \xrightarrow{a.s.} \mathcal{C}(S),
+    \]
+    i.e. SLLN holds for U-statistics from Hit-and-Run samples.
+\end{proposition}
+\begin{proof}
+    This follows from the law of large numbers for U-statistics of order 2 computed from Harris-ergodic Markov chains with bounded kernels. The precise result we invoke is from \cite[Theorem 2.1]{atchade_martingale_2014}, which established limit theorems for quadratic forms of Markov chains (of which order-2 U-statistics are a special case). Specifically, their framework covers
+    \begin{itemize}
+        \item Positive Harris-recurrence and aperiodicity of the chain (guaranteed by Fact 1 for Hit-and-Run).
+        \item The kernel $\rho$ is bounded (we have $\rho \in (0, 1]$).
+        \item The chain need not start in stationarity; the ergodic theorem handles arbitrary initialization.
+    \end{itemize}
+    Their Theorem 2.1 directly gives $U_N \to \mathbb{E}_\mu[\rho(X,Y)]$ a.s. under these conditions. 
+\end{proof}
+
+
+\begin{algorithm}[h]
+\DontPrintSemicolon
+\caption{Line-Feasibility Oracle for Hit-and-Run}
+\label{alg:line_oracle_opf}
+
+\KwIn{Current point $x \in S$; direction $u \in \mathbb{S}^{d-1}$; OPF feasible set $S$.}
+\KwOut{Interval decomposition $\Lambda(x,u)=\bigcup_{\ell=1}^L [a_\ell,b_\ell]$ where $x+\lambda u \in S$.}
+
+Define the one-dimensional feasible set
+\[
+\Lambda(x,u) := \{\lambda \in \mathbb{R}: x+\lambda u \in S\}.
+\]
+
+Use the OPF equality/inequality constraints restricted to the line
+\[
+z(\lambda)=x+\lambda u
+\]
+to identify all feasible intervals of $\lambda$\;
+
+Return the disjoint interval decomposition
+\[
+\Lambda(x,u)=\bigcup_{\ell=1}^L [a_\ell,b_\ell].
+\]
+\end{algorithm}
+
+In practice $\Lambda(x,u)$ admits no closed form because membership in $S$ requires solving the power flow equations. We realize Algorithm~\ref{alg:line_oracle_opf} by a scan-and-bisect procedure: the parameter range induced by the control-variable box is discretized at resolution $h$; feasibility at each grid point is decided by a Newton power flow solve \emph{warm-started from the converged state of the neighbouring grid point}, which keeps the continuation on a single power flow solution branch along the line and avoids spurious infeasibility labels; each feasibility transition between adjacent grid points is then refined by bisection, again warm-started from the locally bracketing states. The output is a finite union of intervals carrying the chain's uniform line measure. Feasible components of the line thinner than $h$ that fall strictly between grid points can be missed --- the interval containing $\lambda = 0$ is always resolved, since $0$ is forced into the grid --- so every reported quantity is understood at scan resolution $h$ (we use $h = 0.02$ p.u.). For long scan lines we use a two-scale variant (a coarse pass at $4h$, refined at $h$ only inside coarse cells whose endpoint labels disagree), which reduces the oracle-call count roughly fourfold at the price of coarsening thin-component detection away from the current point.
+
+\subsection{Convergence Diagnostics and Multiple Chains}
+\label{subsec:diagnostics}
+Hit-and-Run mixing on thin, anisotropic sets can be slow, and a poorly mixed chain produces samples whose empirical metric silently misrepresents $\mathcal{C}(S)$. We therefore run $m$ independent chains started from well-separated feasible seeds (selected greedily by farthest-point traversal over the feasible pilot OPF solutions and their pairwise midpoints, preferring points away from control-box bounds) and assess convergence with the rank-normalized split-$\widehat{R}$ statistic and bulk/tail effective sample sizes of \cite{vehtari_rank_2021}. An estimate $\hat{\mathcal{C}}$ is reported without qualification only when $\widehat{R}$ is close to one and the effective sample size is adequate; otherwise the run is flagged and either lengthened or reported together with its diagnostics. Beyond guarding against slow mixing, disagreeing chains ($\widehat{R} \gg 1$) also serve as a disconnection alarm: chains trapped in different feasible components cannot merge, which is precisely the situation of Section~\ref{subsec:disconnected}. The converse check is also useful in practice --- evaluating the segment kernel between samples of \emph{different} chains distinguishes slow mixing (cross-chain segments feasible) from genuine disconnection (cross-chain paths absent).
+% Add to refs.bib:
+% @article{vehtari_rank_2021,
+%   author  = {Vehtari, Aki and Gelman, Andrew and Simpson, Daniel and Carpenter, Bob and B{\"u}rkner, Paul-Christian},
+%   title   = {Rank-normalization, folding, and localization: An improved $\widehat{R}$ for assessing convergence of {MCMC} (with discussion)},
+%   journal = {Bayesian Analysis},
+%   volume  = {16},
+%   number  = {2},
+%   pages   = {667--718},
+%   year    = {2021}
+% }
+
+\subsection{A Metropolized Relaxation Kernel}
+\label{subsec:relaxkernel}
+The line oracle makes each Hit-and-Run update expensive: resolving the feasible intervals of a single line costs on the order of $(\text{line length})/h$ power-flow solves. When mixing rather than per-step quality is the bottleneck --- as the diagnostics of Section~\ref{subsec:diagnostics} reveal in high dimension --- oracle calls are better spent on \emph{more steps}. Let $R \supseteq S$ be a convex outer set with cheaply computable chords. The relaxation kernel draws a direction as before, samples the proposal $y$ uniformly from the chord $R \cap \mathrm{line}(x, u)$ (a closed-form ratio test when $R$ is a polytope, costing no oracle calls), and spends a \emph{single} feasibility probe on $y$: the chain moves to $y$ if $y \in S$ and stays at $x$ otherwise. Because $R$ is convex the chord is one interval, and it is the same object for every point of the line, so the proposal density is symmetric in $(x, y)$; the acceptance indicator $\mathbf{1}_S(y)$ is then exactly the Metropolis ratio for the uniform target, and the uniform distribution on $S \cap R$ is stationary. Two points deserve emphasis. First, rejected proposals must be recorded as stays --- re-proposing until acceptance would make the effective stay probability depend on the current state and bias the chain. Second, proposals jump between disconnected components of $S$ whenever the chord spans them, so this kernel is also a principled device for the disconnected setting of Section~\ref{subsec:disconnected}. We instantiate $R$ as a data-driven polytope: the per-coordinate interval hull of the pilot OPF cloud, widened by a generous margin and clipped to the control box, intersected with a slab on the total controlled active power (whose width reflects slack-generator capacity plus loss variation). If $S$ extends beyond the estimated $R$, the chain targets the uniform law on $S \cap R$; this is the price of a cheap relaxation and vanishes as the margin is loosened.
+
+% \subsection{Analytical results}
+% \begin{theorem}
+%     Let $\c{\p{x_k,y_k}}_{k=1}^n$ be $n$ samples from $\setS$ such that $x_k$ and $y_k$ are independent for each $k$, and $x_k,y_k \sim \textsc{Uniform}\p{\setS}$. Let the convexity measure be
+%     \[
+%     \rho_\star := \Expec[]{\rho}.
+%     \]
+%     Define the empirical convexity measure:
+%     \[
+%     \hat\rho := \frac{1}{n}\sum_{i=1}^n \rho\p{x_k,y_k},
+%     \]
+%     then, provided that
+%     \[
+%     n \gtrsim \ldots
+%     \]
+%     we have that
+%     \[
+%     \Expec[]{\abs{\hat\rho - \rho_\star}} \lesssim \ldots 
+%     \]
+    
+% \end{theorem}
+% \begin{proof}
+
+
+    % The joint density $p(\cdot,\cdot)$ between any two independent samples $x,y$ drawn uniformly from $\setS$ is
+    % \[
+    % p_{X,Y}(x,y) = p_X(x) \cdot p_Y(y) := \frac{1}{\abs{\setS}^2} \Ind{x \in \setS \, \cap \, y \in \setS}.
+    % \]
+    % Then, by the law of the unconscious statistician, we have 
+    % \begin{align*}
+    %     \Expec[]{\rho} &= \frac{1}{\abs{\setS}^2}\int_{-\infty}^\infty \int_{-\infty}^\infty \rho(x,y) \Ind{\p{x,y} \in \setS \times \setS}dxdy\\
+    %     &=\frac{1}{\abs{\setS}^2} \int_{x \in \setS} \int_{y \in \setS} \frac{d_{\setS}\p{x,y}}{\norm{x-y}} dxdy
+    % \end{align*}
+% \end{proof}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Numerical Experiments}
+\label{sec:numerical}
+
+\subsection{Setup}
+All experiments use a Julia implementation of the procedure described above. The control space consists of the total active power injection at each generator bus (paralleled units merged), the squared voltage magnitude at each PV bus, and the voltage magnitude at the slack bus; a point $u$ is feasible when a warm-started Newton power flow converges at $u$ and all OPF engineering constraints are satisfied to tolerance $10^{-6}$. Sampling uses $m = 3$ preconditioned Hit-and-Run chains (Remark~\ref{rem:precond}) at scan resolution $h = 0.02$ p.u., with burn-in between $2{,}000$ and $6{,}000$ kernel steps and thinning between $40$ and $120$ steps per retained sample, chosen larger for higher-dimensional cases. The shortest-path oracle of \cite{turizo_discrete_2025} is run with $K = 19$ intermediate points. Both kernels are evaluated on the identical set of $M = 200$ sample pairs drawn uniformly without replacement, i.e., $\hat{\mathcal{C}}$ and $\hat{\mathcal{C}}_2$ are incomplete U-statistics in the sense of Proposition~\ref{prop:incomplete_ustat}. Every run reports the diagnostics of Section~\ref{subsec:diagnostics}.
+
+\subsection{Validation on a Two-Dimensional Case}
+The full pipeline was validated end-to-end on a modified 9-bus system (\texttt{case9dongchan}) whose two-dimensional control space contains an artificial ellipsoidal exclusion, by comparing against an independent brute-force ground truth: a $121 \times 121$ occupancy grid of the control box with connected components obtained by flood fill and shortest feasible paths by Dijkstra's algorithm on a 16-neighbour stencil (worst-case metric distortion $\approx 2.8\%$). The pipeline's estimate agreed with the grid ground truth to $|\hat{\mathcal{C}} - \mathcal{C}_{\mathrm{grid}}| = 0.017$, within the stencil tolerance, and both methods agree that the excluded region does \emph{not} disconnect the feasible set. The sampler itself was compared on the same case against an exact uniform reference drawn by rejection sampling from the control box: an energy-distance permutation test does not reject uniformity ($p = 0.48$; per-coordinate Kolmogorov--Smirnov statistics $\leq 0.08$). The line oracle and kernel were additionally unit-tested against analytic sets (boxes, a box with a spherical exclusion, disjoint boxes, thin slabs) with known uniform laws, interval decompositions, and component structure.
+
+\subsection{Results}
+Table~\ref{tab:results} reports both empirical metrics on the validation case and five PGLib-OPF test systems. $N$ is the pooled sample count over the three chains, $\hat{\mathcal{C}}$ and $\hat{\mathcal{C}}_2$ are evaluated on the identical pair set, $\hat{P}_{\mathrm{conn}}$ and the component count follow Section~\ref{subsec:disconnected}, and the last two columns are the convergence diagnostics of Section~\ref{subsec:diagnostics}.
+
+\begin{table}[t]
+\centering
+\caption{Empirical convexity metrics ($m = 3$ chains for $d \leq 13$ and $m = 4$ for the two largest cases; burn-in $2\times 10^{3}$--$3.5\times 10^{4}$ and thinning $40$--$400$ kernel steps, both increasing with $d$; scan resolution $h = 0.02$ p.u.; $M = 200$ pairs, $M = 150$ for the 118-bus case). Both kernels use the same pairs.}
+\label{tab:results}
+\setlength{\tabcolsep}{3.2pt}
+{\footnotesize
+\begin{tabular}{lrrcccccc}
+\hline
+Case & $d$ & $N$ & $\hat{\mathcal{C}}$ & $\hat{\mathcal{C}}_2$ & $\hat{P}_{\mathrm{conn}}$ & comp. & $\max \widehat{R}$ & min ESS \\
+\hline
+case9dongchan          & 2   & 60 & 0.967 & 0.752 & 1.0 & 1 & 1.04 & 62 \\
+case14\_ieee           & 9   & 60 & 1.000 & 1.000 & 1.0 & 1 & 1.19 & 13 \\
+case30\_ieee           & 11  & 60 & 1.000 & 1.000 & 1.0 & 1 & 1.29$^\dagger$ & 8 \\
+case57\_ieee           & 13  & 60 & 1.000 & 0.951 & 1.0 & 1 & 1.20 & 11 \\
+case73\_ieee\_rts      & 65  & 240 & 1.000 & 1.000 & 1.0 & 1 & 1.08$^\ddagger$ & 52 \\
+case118\_ieee          & 107 & 200 & 1.000 & 0.954 & 1.0 & 1 & 2.57$^\dagger$ & 5 \\
+\hline
+\end{tabular}}
+\\[3pt]
+{\footnotesize $^\dagger$ Chains not converged with the scan kernel even at the largest budget tried (a $6\times$ increase in kernel steps reduced $\widehat R$ only from $3.1$ to $2.6$); the reported values should be read as geometric probes of the region visited by four independently seeded chains rather than certified uniform expectations (see discussion). \quad $^\ddagger$ Obtained with the relaxation kernel of Section~\ref{subsec:relaxkernel} (burn-in $4\times 10^{5}$, thinning $6000$, $29$ minutes of wall time); the scan kernel plateaued at $\widehat R = 2.0$ on this case.}
+\end{table}
+
+Three observations stand out. First, no disconnection is detected on any case: every sample pool forms a single evidence-connected component, $\hat{P}_{\mathrm{conn}} = 1$, and every feasible-path failure (five pairs on \texttt{case9dongchan}) was reconciled as a solver stall between provably connected endpoints. In particular the chains are seeded at well-separated solutions of AC-OPF instances with independently randomized objectives, so segments between \emph{different} chains probe precisely the directions along which distinct operating basins would separate --- and all such segments were feasible on the PGLib cases.
+
+Second, the two kernels dissociate exactly as anticipated by the remark of Section~IV: on \texttt{case57\_ieee}, $19$ of $200$ pairs have straight segments that exit the feasible set ($\hat{\mathcal{C}}_2 = 0.951$), yet the shortest feasible detours for those pairs exceed the straight-line distance by only a few times $10^{-4}$ in relative terms on average, so $\hat{\mathcal{C}}$ still rounds to $1.000$. The heaviest 118-bus run reproduces this phenomenon at scale: as the longer chains explore more of the set (pooled sample spread grows from $5.7$ to $7.8$), $12$ of $150$ pairs develop chords that exit the feasible set and $\hat{\mathcal{C}}_2$ falls from $0.999$ to $0.954$ --- and further to $0.92$ under the relaxation kernel's still-wider exploration --- while every detour remains metrically negligible and $\hat{\mathcal{C}}$ stays at $1.000$. The validation case makes the contrast stark: the ellipsoidal exclusion pushes a quarter of the sampled segment mass outside the set ($\hat{\mathcal{C}}_2 = 0.752$) while lengthening shortest feasible paths by only $3.3\%$ on average ($\hat{\mathcal{C}} = 0.967$). The segment kernel is thus the more discriminating detector of nonconvexity, while the path kernel measures its (here nearly negligible) metric cost.
+
+Third, the diagnostics grade the results honestly across dimension: the two-dimensional validation case passes cleanly ($\widehat{R} = 1.04$), the $9$--$13$ dimensional cases are borderline, and at $d = 65$ and $d = 107$ the chains do not mix even at the largest budgets tried ($\widehat{R} \approx 2.0$ and $2.6$ after $4.9\times 10^{4}$, resp.\ $5.5\times 10^{4}$, kernel steps per chain), which is flagged rather than hidden. Notably, the improvement of $\widehat{R}$ with compute is strongly sublinear (a $6\times$ step increase reduced $\widehat{R} - 1$ by only $\sim\!25\%$), indicating that more steps of the scan kernel is not the path to certification at these dimensions. The relaxation kernel of Section~\ref{subsec:relaxkernel} changes the economics substantially: on the 14-bus case it reaches $\widehat{R} = 1.03$ with bulk ESS $49$ using $2.5\times$ fewer oracle calls than a scan run that sits at $\widehat{R} = 1.38$ (ESS $7$), and on the 73-bus case it reduces $\widehat{R}$ from $2.0$ to $1.4$ at one eighth of the wall-clock time, with acceptance rates of $0.2$--$0.6$; a further $4\times$ budget increase brings the 73-bus case to $\widehat{R} = 1.08$ with bulk ESS $52$ in $29$ minutes --- certification-grade sampling at $d = 65$, at half the wall time of the scan-kernel attempt that plateaued at $\widehat{R} = 2.0$. The 107-bus case resists both remedies tried here: the relaxation kernel at comparable acceptance leaves $\widehat{R}$ essentially unchanged, and three adaptive preconditioning rounds (re-estimating the direction-shaping factor from the chain's own samples between frozen-kernel rounds) \emph{contract} the proposal scale without improving $\widehat{R}$ --- the expected failure mode of adapting on not-yet-mixed chains, whose sample covariance underestimates the set's extent in directions not yet explored. The remaining lever is a genuinely tighter outer set $R$, e.g.\ the projection of a QC-type relaxation onto the control space at the price of one convex feasibility solve per chord, which we leave to future work; at $d = 107$ the reported values therefore remain geometric probes of the explored region. For these two cases the table nevertheless constitutes strong evidence of connectivity and of segment containment over the explored region: the chains cover the pilot-cloud extent (pooled spread $\approx$ cloud scale), and all cross-chain evidence is consistent with a single component. The first four rows of Table~\ref{tab:results} complete in under $30$ minutes on a $12$-thread desktop; the two large-case runs take $1.0$ and $4.1$ hours respectively, dominated by power-flow solves inside the line-feasibility oracle. Overall, the experiments support the working hypothesis that motivated this paper: within the operating component reachable from standard AC-OPF solutions, the feasible sets of these benchmark systems are at most mildly nonconvex --- straight segments occasionally leave the set, but feasible detours around such excursions are metrically almost free --- and no evidence of multiple components was found at scan resolution $h$.
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\subsection{Interpretation: The Type of Nonconvexity}
+\label{subsec:interpretation}
+Both kernels are valid degrees of convexity --- each equals one exactly when $S$ is convex, and they deviate from one on exactly the same pairs --- yet Table~\ref{tab:results} shows that they can disagree by orders of magnitude about how far from convex a feasible set is. This disagreement is itself informative. Restricting attention to the nonconvex pairs (those with $r < 1$), the sampled chords of \texttt{case57\_ieee} and \texttt{case118\_ieee} spend on average roughly \emph{half} their length outside the feasible set, while the corresponding shortest feasible detours cost at most a few times $10^{-4}$ in relative length; on \texttt{case9dongchan} a comparable chord-exit fraction (${\approx}\,0.57$) comes instead with a $7.8\%$ average detour. A single-indentation model converts each such pair of numbers into a geometric depth estimate: if a chord of length $L$ exits $S$ over a stretch of length $wL$ and the feasible detour must deviate transversally by a depth $\delta \ll wL$, the excess path length is approximately $2\delta^{2}/(wL)$, giving the per-pair diagnostic
+\[
+\frac{\hat\delta}{L} \;\approx\; \sqrt{\tfrac{1}{2}\,\bigl(1 - \rho(x,y)\bigr)\,\bigl(1 - r(x,y)\bigr)}\,.
+\]
+The data place the indentations of \texttt{case57} and \texttt{case118} at $\hat\delta/L \approx 0.012$ and $0.014$ --- features roughly forty times wider than they are deep --- versus $\hat\delta/L \approx 0.15$ (width-to-depth ${\sim}\,4$) for the constructed exclusion of the validation case. In words: the nonconvexity observed on these PGLib systems is \emph{boundary grazing} --- chords run nearly parallel to low-curvature constraint surfaces, dip outside, and re-enter --- rather than holes, bottlenecks, or separated components. The triple $(\hat{\mathcal{C}}, \hat{\mathcal{C}}_2, \hat P_{\mathrm{conn}})$ thus classifies the \emph{type} of nonconvexity: metric obstacles depress both kernels (the validation case), grazing depresses only the containment kernel (the PGLib cases), and disconnection depresses $\hat P_{\mathrm{conn}}$ (not observed here).
+
+Two consequences follow, together with caveats. First, because the statement is made on the feasible set itself it is objective-free, complementing relaxation-gap studies, which necessarily depend on a cost function and a particular convexification. Within the sampled component the geodesic metric is $(1+\varepsilon)$-equivalent to the Euclidean metric with $\varepsilon \lesssim 10^{-3}$: the feasible set imposes essentially no metric obstruction between sampled operating points, i.e., feasible re-dispatch paths exist at negligible excess length. Second, shallow indentations mean that infeasible chord points lie within ${\approx}\,\hat\delta$ of $S$ --- a quantified almost-convexity of chords that offers a geometric mechanism for the well-documented empirical tightness of convex relaxations on these test systems. The caveats: all statements hold at scan resolution $h$ and in the chosen control coordinates (both kernels are coordinate-dependent; here distances are re-dispatch magnitudes in the $(P, V^{2})$ control space); they are averages over sampled pairs within the component reached by the chains, with tail control from the concentration bound on $\epsilon$-nonconvex pairs (e.g., $\hat{\mathcal{C}}_2 = 0.954$ caps the pair mass with $r < 0.5$ at ${\sim}\,9\%$); the single-indentation model is a heuristic reading of the two kernels, not an exact reconstruction; and the two largest cases carry the sampling caveat of Table~\ref{tab:results}. Test cases engineered to possess disconnected feasible spaces \cite{molzahn_computing_2017} are the setting where this classification should flip, and are the natural next experiment.
+
+\section{Conclusion and Future Work}
+\subsection{Conclusions}
+
+
+
+
+\subsection{Future Work}
+
+
+
+% \addtolength{\textheight}{-3cm}   % This command serves to balance the column lengths
+%                                   % on the last page of the document manually. It shortens
+%                                   % the textheight of the last page by a suitable amount.
+%                                   % This command does not take effect until the next page
+%                                   % so it should come on the page before the last. Make
+%                                   % sure that you do not shorten the textheight too much.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Acknowledgments}
+
+The authors gratefully acknowledge the contribution of National Research Organization and reviewers' comments.
+\appendix
+\subsection{Relationship to Other Convexity Measures}
+In this section, we compare our convexity measure to other measures of ``degrees" of convexity. 
+\subsubsection{The Visibility Probability (Beer's Index)}
+\begin{definition}
+    The \textit{visibility probability} of $S$ is
+    \begin{align*}
+    b(S) &= \mathbb{P}_{X, Y \sim \mu}([X, Y] \subset S) \\ 
+    &= \iint_{S\times S}  \mathbf{1}\{[x,y] \subset S\} \, d\mu(x) \, d\mu(y).
+    \end{align*}
+\end{definition}
+This quantity was introduced by Beer \cite{beer_index_1973} as the ``index of convexity" via a visibility function integral; $b(S) = 1 \iff S$ is convex is classical. Our index $\mathcal{C}(S)$ can be seen as a metric refinement; instead of the hard indicator $\mathbf{1}\{[x,y] \subset S\}$, $\rho(x,y)$ measures how much the shortest feasible path deviates from the straight line.
+\begin{proposition}
+    Under (A1)-(A3), $b(S) \leq \mathcal{C}(S) \leq 1.$
+\end{proposition}
+\begin{proof}
+    By Proposition 3(iii), $\rho(x,y) = 1$ when $[x,y] \subset S$ and $\rho(x,y) < 1$ when $[x,y] \not\subset S$, so $\mathbf{1}\{[x,y] \subset S\} \leq \rho(x,y) \leq 1$ pointwise. Integrating gives $b(S) \leq \mathcal{C}(S) \leq~1$. \qed
+\end{proof}
+
+\subsubsection{The Hausdorff Deficiency}
+\cite{cholaquidis_statistical_2024} defines a normalized Hausdorff distance between $S$ and its convex hull
+$$\mathcal{D}(S) = \frac{\sup_{s \in \mathrm{co}(S)} d(s, S)}{\mathrm{diam}(\mathrm{co}(S))}.$$
+This is a worst-case, boundary-oriented measure; it is determined by the single point in $\mathrm{co}(S) \setminus S$ that is farthest from $S$, so $\mathcal{D}(S) = 0 \iff S$ is convex. The key difference from $\mathcal{C}(S)$ is that $\mathcal{D}$ is purely extremal. A single deep ``dent" suffices to make $\mathcal{D}$ large even if $S$ is well-behaved almost everywhere, whereas $\mathcal{C}(S)$ averages over all pairs and is insensitive to small exceptional regions. Formally, $\mathcal{D}$ depends on a supremum over a convex hull, while $1 - \mathcal{C}(S)$ is an integral average of local detour penalties.
+\subsubsection{The Measure Deficiency}
+Additionally, \cite{cholaquidis_statistical_2024} defined an index based on volumes,
+\[
+\mathcal{M}(S) = \frac{\lambda_n(\mathrm{co}(S) \setminus S)}{\lambda_n(\mathrm{co}(S))}.
+\]
+This measures the fraction of the convex hull's volume that $S$ fails to fill. $\mathcal{M}$ and $\mathcal{C}$ are complementary in spirit; $\mathcal{M}$ measures how much ``material" is missing from the convex hull, while $1 - \mathcal{C}$ measures how much detour is imposed on internal paths. A set with a large hole in its convex hull will have large $\mathcal{M}$, but if paths can route around the hole efficiently, $\mathcal{C}$ may still be close to 1. Conversely, a narrow bottleneck (a thin bridge connecting two lobes) removes little volume ($\mathcal{M} \approx 0$ since $\mathrm{co}(S) \setminus S$ is small relative to $\mathrm{co}(S)$) but forces long detours for many pairs.
+
+\subsubsection{The Midpoint Convexity Index}
+A set is convex iff it contains the midpoint of every pair of its elements. Thus another convexity measure is
+$$\mathcal{W}(S) = 1 - \mathbb{P}\!\left(\frac{X_1 + X_2}{2} \in S\right), \quad X_1, X_2 \stackrel{i.i.d.}{\sim} \mu.$$
+This is the $\alpha = 1/2$ case of the index $C_\alpha(S)$ of \cite{rahtu_new_2006}, so $\mathcal{W}(S) = 0 \iff S$ is convex (for closed $S$, up to a set of measure zero; see \cite[Prop 1]{cholaquidis_statistical_2024}).
+
+The relationship between $\mathcal{W}$ and $\mathcal{C}$ can be made precise. Note that $\mathcal{W}$ is a binary test if  the midpoint land inside $S$ or not, whereas $\mathcal{C}$ is a continuous score. For any pair $(x,y)$ with $[x,y] \not\subset S$, we have both $\rho(x,y) < 1$ (contributing to $1 - \mathcal{C}$) and a nonzero probability that the midpoint escapes $S$ (contributing to $\mathcal{W}$). However, $\rho(x,y) < 1$ does not imply $(x+y)/2 \notin S$: the line segment can exit and re-enter $S$ in a way that the midpoint itself lies in $S$ even though the full segment does not. Thus $\mathcal{W}$ capture a restricted aspect of nonconvexity compared to $\mathcal{C}$.
+
+\subsubsection{The Simplex Containment Index}
+\cite{cholaquidis_statistical_2024} also introduced a new measure based on Carath\'eodory's theorem. For $X_1, \ldots, X_{n+1} \stackrel{i.i.d.}{\sim} \mu$,
+\[
+\mathcal{L}(S) = 1 - \mathbb{E}\!\left[\frac{\lambda_n(\Delta(X_1, \ldots, X_{n+1}) \cap S)}{\lambda_n(\Delta(X_1, \ldots, X_{n+1}))}\right],
+\]
+where $\Delta(X_1, \ldots, X_{n+1})$ is the simplex with vertices $X_1, \ldots, X_{n+1}$. If $S$ is convex, $\mathcal{L}(S) = 0$.
+
+This is the measure most closely related to $\mathcal{C}(S)$ in structure: both are expectations of a bounded kernel over random tuples of points in $S$, and both admit U-statistic estimators. The key difference is in the kernel, $\mathcal{L}$ uses a volumetric kernel (what fraction of a random simplex stays inside $S$?) operating on $(n+1)$-tuples, while $\mathcal{C}$ uses a metric kernel (the geodesic-to-Euclidean ratio) operating on pairs. The pair based kernel of $\mathcal{C}$ makes estimation easier (a degree-2 U-statistic rather than degree-$(n+1)$), while $\mathcal{L}$'s simplex kernel is more sensitive to higher-dimensional ``holes" in $S$.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\bibliographystyle{ieeetr}
+\bibliography{refs}
+
+\end{document}

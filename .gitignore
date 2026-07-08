@@ -1,0 +1,4 @@
+# Runtime logs and process files from the batch drivers (kept locally,
+# not tracked; the CSV results in results/ ARE tracked).
+logs/
+*.pid

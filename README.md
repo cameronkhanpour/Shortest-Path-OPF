@@ -25,6 +25,37 @@ Or if you want to provide the endpoints manually you could write, for example:
     u_end = [1.5; 1.3];
     max_violation, max_violation_after, path_diff_pc, fobj_diff_pc, total_time = run_case("MATPOWER/case9dongchan.m"; u_start=u_start, u_end=u_end);
 
+### Convexity metric pipeline
+
+On top of the shortest-path machinery, this repository contains an empirical
+convexity-metric pipeline for AC-OPF feasible sets (paper draft: `draft.tex`).
+Layout:
+
+- `convexity_metric.jl` — module entry point: the two convexity kernels
+  (shortest-path ratio `C`, segment-containment `C2`), disconnection-aware
+  aggregation (statuses, union-find components, `p_connected`), and
+  `analyze_case` (the one-call workflow).
+- `hit_and_run.jl` — full-line interval-union Hit-and-Run kernel (scan kernel).
+- `convexity_relax_sampler.jl` — Metropolized Hit-and-Run over a convex
+  polytope relaxation (relax kernel; certifies higher-dimensional cases).
+- `convexity_sampling.jl` — feasibility oracle, preconditioner, seeds,
+  single-/multi-chain drivers with a connectivity ledger.
+- `convexity_diagnostics.jl` — rank-normalized split R-hat, bulk/tail ESS,
+  trust verdicts, two-sample comparators.
+- `convexity_validation.jl` — validation harness: synthetic analytic-set
+  checks, 2-D grid ground truth (Dijkstra), uniformity vs rejection sampling.
+- `scripts/` — batch drivers (run from the repo root, e.g.
+  `julia --project=. -t 8 scripts/convexity_batch.jl`); results append
+  iteratively to `results/convexity_batch_results.csv` and completed cases
+  are skipped on restart.
+- `results/` — batch results (CSV) and run notes; `docs/` — working notes.
+
+Quick self-tests:
+
+    include("convexity_metric.jl"); using .ConvexityMetric
+    run_hitandrun_validation(); run_diagnostics_selftest()
+    run_dongchan_validation(); run_uniformity_validation()
+
 ### Citation
 
     @misc{turizo2025discreteshortestpathsoptimal,
